@@ -1,0 +1,22 @@
+{
+  "short_name": "FITMASS 30",
+  "name": "Fitmass 30 Jours Graisse Viscérale",
+  "description": "Suivi de programme 30 jours pour éliminer la graisse viscérale",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "type": "image/png",
+      "sizes": "192x192"
+    },
+    {
+      "src": "./icon-512.png",
+      "type": "image/png",
+      "sizes": "512x512"
+    }
+  ],
+  "start_url": "./index.html",
+  "background_color": "#0d0f12",
+  "theme_color": "#ef233c",
+  "display": "standalone",
+  "orientation": "portrait"
+}
