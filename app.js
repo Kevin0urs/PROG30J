@@ -73,7 +73,9 @@ function loadState() {
   // Fill default values for all 30 days if missing
   for (let i = 1; i <= 30; i++) {
     if (!state.days[i]) {
-      state.days[i] = { e: false, n: false, s: false, notes: '' };
+      state.days[i] = { e: false, n: false, s: false, notes: '', sets: {} };
+    } else if (!state.days[i].sets) {
+      state.days[i].sets = {};
     }
   }
 
@@ -229,10 +231,37 @@ window.openDayDetail = function(dayNum) {
   let detailHTML = '';
 
   if (item.type === 'muscu') {
+    // Calcul de la progression des séries
+    let totalWorkoutSets = 0;
+    let completedWorkoutSets = 0;
+    FULL_BODY_EXERCISES.forEach((ex, exIdx) => {
+      totalWorkoutSets += ex.sets;
+      for (let s = 0; s < ex.sets; s++) {
+        if (dayData.sets && dayData.sets[`${exIdx}_${s}`]) {
+          completedWorkoutSets++;
+        }
+      }
+    });
+
+    const setsPct = Math.round((completedWorkoutSets / totalWorkoutSets) * 100);
+
     detailHTML = `
-      <div style="background: rgba(239, 35, 60, 0.08); border-left: 3px solid var(--accent-red); padding: 10px 14px; border-radius: 8px; margin-bottom: 16px; font-size: 13px;">
+      <div style="background: rgba(239, 35, 60, 0.08); border-left: 3px solid var(--accent-red); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
         <strong>Mode actif :</strong> ${modeObj.label}<br/>
         <span style="color: var(--text-muted); font-size: 12px;">Durée estimée : 45 à 60 min. Repos 90s (Deadlift & Clean&Press : 2 min).</span>
+      </div>
+
+      <!-- Workout Sets Overall Progress Card -->
+      <div class="workout-progress-card">
+        <div class="workout-progress-header">
+          <span>📊 Progression de la Séance</span>
+          <span style="color: ${completedWorkoutSets === totalWorkoutSets ? 'var(--color-green)' : 'var(--accent-red)'}; font-weight: 800;">
+            ${completedWorkoutSets} / ${totalWorkoutSets} séries (${setsPct}%)
+          </span>
+        </div>
+        <div class="progress-bar-container" style="margin-top: 6px;">
+          <div class="progress-bar-fill" style="width: ${setsPct}%; background: ${completedWorkoutSets === totalWorkoutSets ? 'var(--color-green)' : 'var(--accent-red)'};"></div>
+        </div>
       </div>
 
       <!-- Built-in Rest Timer -->
@@ -246,9 +275,19 @@ window.openDayDetail = function(dayNum) {
         </div>
       </div>
 
-      <h3 style="font-size: 15px; font-weight: 700; margin: 16px 0 10px;">Les 6 Exercices de la séance :</h3>
+      <h3 style="font-size: 15px; font-weight: 700; margin: 16px 0 10px;">Les 6 Exercices & Valider vos Séries :</h3>
       ${FULL_BODY_EXERCISES.map((ex, idx) => {
         const varInfo = ex.variations[state.equipmentMode];
+        const setsHTML = Array.from({ length: ex.sets }).map((_, sIdx) => {
+          const setKey = `${idx}_${sIdx}`;
+          const isChecked = dayData.sets && dayData.sets[setKey];
+          return `
+            <button class="set-check-btn ${isChecked ? 'checked' : ''}" onclick="window.toggleSetCheck(${dayNum}, ${idx}, ${sIdx})">
+              <span>Série ${sIdx + 1}</span> ${isChecked ? '✓' : ''}
+            </button>
+          `;
+        }).join('');
+
         return `
           <div class="exercise-card">
             <div class="exercise-header">
@@ -263,6 +302,15 @@ window.openDayDetail = function(dayNum) {
             </div>
             <div class="variation-box">
               <div class="variation-tip">💡 <em>${varInfo.tip}</em></div>
+            </div>
+            
+            <div class="sets-container">
+              <div class="sets-header">
+                <span>Cocher les séries réalisées (${ex.sets} séries)</span>
+              </div>
+              <div class="sets-row">
+                ${setsHTML}
+              </div>
             </div>
           </div>
         `;
@@ -361,6 +409,41 @@ window.openDayDetail = function(dayNum) {
 
 window.toggleCheckModal = function(dayNum, key) {
   window.toggleCheck(dayNum, key);
+  window.openDayDetail(dayNum);
+};
+
+window.toggleSetCheck = function(dayNum, exIdx, setIdx) {
+  if (!state.days[dayNum]) {
+    state.days[dayNum] = { e: false, n: false, s: false, notes: '', sets: {} };
+  }
+  if (!state.days[dayNum].sets) {
+    state.days[dayNum].sets = {};
+  }
+
+  const setKey = `${exIdx}_${setIdx}`;
+  state.days[dayNum].sets[setKey] = !state.days[dayNum].sets[setKey];
+
+  playAudioBeep(state.days[dayNum].sets[setKey] ? 850 : 450, 0.08);
+
+  // Check if all sets for this day are completed
+  let totalSets = 0;
+  let completedSets = 0;
+  FULL_BODY_EXERCISES.forEach((ex, i) => {
+    totalSets += ex.sets;
+    for (let s = 0; s < ex.sets; s++) {
+      if (state.days[dayNum].sets[`${i}_${s}`]) {
+        completedSets++;
+      }
+    }
+  });
+
+  // Auto-check Entraînement (E) if all 21 sets are completed
+  if (completedSets === totalSets && !state.days[dayNum].e) {
+    state.days[dayNum].e = true;
+  }
+
+  saveState();
+  renderDaysGrid();
   window.openDayDetail(dayNum);
 };
 
@@ -704,6 +787,18 @@ window.importDataJSON = function(event) {
       const imported = JSON.parse(e.target.result);
       if (imported && imported.days) {
         state = imported;
+
+        // Ensure full backwards compatibility for old JSON backups lacking 'sets'
+        for (let i = 1; i <= 30; i++) {
+          if (!state.days[i]) {
+            state.days[i] = { e: false, n: false, s: false, notes: '', sets: {} };
+          } else if (!state.days[i].sets) {
+            state.days[i].sets = {};
+          }
+        }
+        if (!state.equipmentMode) state.equipmentMode = 'salle';
+        if (!state.waist) state.waist = { day1: '', day15: '', day30: '' };
+
         saveState();
         initApp();
         alert('✅ Sauvegarde importée avec succès !');
