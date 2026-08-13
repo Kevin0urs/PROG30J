@@ -1,10 +1,10 @@
-const CACHE_NAME = 'fitmass-30-v1';
+const CACHE_NAME = 'fitmass-30-v2';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css',
+  './styles.css?v=2',
   './data.js',
-  './app.js',
+  './app.js?v=2',
   './manifest.json'
 ];
 
@@ -32,17 +32,26 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+// Network-First for JS and CSS files to guarantee instant updates on deploy
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-      return fetch(event.request).catch(() => {
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
-        }
-      });
-    })
-  );
+  const url = new URL(event.request.url);
+  if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('index.html') || url.search.includes('v=')) {
+    event.respondWith(
+      fetch(event.request)
+        .then((networkResponse) => {
+          if (networkResponse && networkResponse.status === 200) {
+            const responseClone = networkResponse.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseClone));
+          }
+          return networkResponse;
+        })
+        .catch(() => caches.match(event.request))
+    );
+  } else {
+    event.respondWith(
+      caches.match(event.request).then((cachedResponse) => {
+        return cachedResponse || fetch(event.request);
+      })
+    );
+  }
 });
