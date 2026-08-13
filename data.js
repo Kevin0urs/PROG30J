@@ -147,7 +147,7 @@ export const DAYS_PROGRAM = [
   { day: 3, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 4, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 5, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 6, type: 'recup', title: 'Récupération Active', subtitle: 'Marche & Mobilité' },
+  { day: 6, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
   { day: 7, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 8, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 1/3 de la semaine' },
@@ -155,7 +155,7 @@ export const DAYS_PROGRAM = [
   { day: 10, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 11, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 12, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 13, type: 'recup', title: 'Récupération Active', subtitle: 'Marche & Mobilité' },
+  { day: 13, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
   { day: 14, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 15, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Bilan mi-parcours (Mesure taille)' },
@@ -163,7 +163,7 @@ export const DAYS_PROGRAM = [
   { day: 17, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 18, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 19, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 20, type: 'recup', title: 'Récupération Active', subtitle: 'Marche & Mobilité' },
+  { day: 20, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
   { day: 21, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 22, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Dernière ligne droite' },
@@ -171,7 +171,7 @@ export const DAYS_PROGRAM = [
   { day: 24, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 25, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 26, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 27, type: 'recup', title: 'Récupération Active', subtitle: 'Marche & Mobilité' },
+  { day: 27, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
   { day: 28, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
   { day: 29, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Avant-dernière séance !' },
   { day: 30, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: 'FINALE ! Mètre ruban final !' }
