@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>SMALL TALK — Le Jeu de Cartes Atypiques</title>
+  <meta name="description" content="Tirez au sort des cartes de questions atypiques d'après les interviews de David Castello-Lopes. Jeu de cartes Small Talk.">
+  
+  <!-- Polices Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Style CSS principal -->
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- EN-TÊTE CHARTE GRAPHIQUE SMALL TALK -->
+  <header class="st-header">
+    <div class="st-yellow-banner">
+      <h1 class="st-main-title">SMALL TALK</h1>
+    </div>
+    <div class="st-red-banner">
+      <p class="st-subtitle">LE JEU DE CARTES ATYPIQUES</p>
+    </div>
+    <div class="st-caption">
+      <span>Inspiré des interviews de <strong>David Castello-Lopes</strong></span>
+    </div>
+  </header>
+
+  <!-- CONTENU PRINCIPAL -->
+  <main class="st-container">
+    
+    <!-- BARRE DE FILTRES -->
+    <section class="st-filters-section" aria-label="Filtres de catégories">
+      <div class="st-filters-scroll" id="filtersContainer">
+        <!-- Généré dynamiquement par JavaScript -->
+      </div>
+    </section>
+
+    <!-- INDICATEUR DE DECK ET PARAMÈTRES -->
+    <div class="st-deck-bar">
+      <div class="st-deck-counter" id="deckCounter">
+        <span class="st-counter-dot"></span>
+        <span id="counterText">Paquet : 47 cartes</span>
+      </div>
+      <div class="st-deck-actions">
+        <button id="soundToggleBtn" class="st-icon-btn" title="Activer / désactiver les sons" aria-label="Activer le son">
+          <span id="soundIcon">🔊</span>
+        </button>
+        <button id="resetDeckBtn" class="st-text-btn" title="Mélanger et remettre toutes les cartes">
+          🔄 Remélanger
+        </button>
+      </div>
+    </div>
+
+    <!-- ZONE DU DECK ET CARTE PIOCHÉE -->
+    <section class="st-play-area">
+      
+      <!-- PAQUET DE CARTES EN DECK 3D (Cliquable) -->
+      <div class="st-deck-container" id="deckInteractive" tabindex="0" role="button" aria-label="Piocher une carte">
+        <div class="st-deck-layer layer-3"></div>
+        <div class="st-deck-layer layer-2"></div>
+        <div class="st-deck-layer layer-1"></div>
+        <div class="st-deck-top-card">
+          <div class="st-card-back-pattern">
+            <span class="st-card-logo">SMALL<br>TALK</span>
+            <span class="st-card-tap-hint">CLIQUEZ POUR PIOCHER</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- CARTE ACTIVE PIOCHÉE (RETOURNEMENT ET ANIMATION) -->
+      <div class="st-card-display" id="cardDisplayArea">
+        <div class="st-card-placeholder" id="cardPlaceholder">
+          <div class="st-placeholder-content">
+            <div class="st-placeholder-icon">🎴</div>
+            <p class="st-placeholder-text">Toucher le paquet ou cliquer sur le bouton ci-dessous pour piocher une carte !</p>
+          </div>
+        </div>
+
+        <div class="st-card-wrapper hidden" id="cardWrapper">
+          <div class="st-card" id="activeCard">
+            <!-- DOS DE CARTE (pour animation de flip) -->
+            <div class="st-card-face st-card-back">
+              <div class="st-card-back-pattern">
+                <span class="st-card-logo">SMALL<br>TALK</span>
+              </div>
+            </div>
+            <!-- FACE DE CARTE (Question) -->
+            <div class="st-card-face st-card-front" id="cardFront">
+              <div class="st-card-category-header" id="cardCategoryHeader">
+                <span id="cardCategoryName">BIZARRE & ABSURDE</span>
+              </div>
+              <div class="st-card-body">
+                <div class="st-quote-mark top">“</div>
+                <blockquote class="st-card-question" id="cardQuestion">
+                  Tu préférerais ne pas avoir de coudes ou ne pas avoir de genoux ?
+                </blockquote>
+                <div class="st-quote-mark bottom">”</div>
+              </div>
+              <div class="st-card-footer">
+                <p class="st-card-attribution" id="cardAttribution">Inspiré de Michaël Youn</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- BOUTONS D'ACTION PRINCIPAUX -->
+    <section class="st-actions-section">
+      <button id="drawCardBtn" class="st-btn-primary">
+        <span class="st-btn-icon">🎴</span>
+        <span class="st-btn-text">PIOCHER UNE CARTE</span>
+      </button>
+    </section>
+
+  </main>
+
+  <!-- PIED DE PAGE -->
+  <footer class="st-footer">
+    <p>Créé avec passion • Inspiré des interviews de David Castello-Lopes sur Small Talk</p>
+  </footer>
+
+  <!-- SCRIPTS -->
+  <script src="questions.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
