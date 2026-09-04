@@ -104,7 +104,7 @@ export const FULL_BODY_EXERCISES = [
   }
 ];
 
-// Protocole Cardio HIIT
+// Protocole Cardio Fractionné HIIT
 export const CARDIO_HIIT_SPEC = {
   durationTotal: '25 min',
   frequency: '1× par semaine',
@@ -119,6 +119,16 @@ export const CARDIO_HIIT_SPEC = {
   cooldownLabel: '5 min · Marche de retour au calme',
   activities: ['Course / Sprint', 'Vélo / Spin bike', 'Rameur', 'SkiErg', 'Assault Bike'],
   why: 'Les efforts courts et explosifs vident vos réserves de glycogène et prolongent la dépense énergétique des heures après la séance (effet EPOC). Redoutable sur le gras du ventre.'
+};
+
+// Protocole Corde à Sauter
+export const CORDE_SAUTER_SPEC = {
+  durationTotal: '20-25 min',
+  frequency: '1× par semaine',
+  warmupLabel: '5 min · Mobilisation des chevilles, poignets & petits sautillements légers sans corde',
+  protocol: '10 à 12 tours de [30 sec Saut dynamique / 30 sec Repos] (ou 45s / 15s)',
+  why: 'Brûle-graisse intense et renforcement complet de la sangle abdominale, du système cardiovasculaire et de l\'agilité sans impacter la récupération musculaire.',
+  tips: 'Sautez sur les avant-pieds, coudes collés aux côtes. Le mouvement vient uniquement de la rotation des poignets.'
 };
 
 // Protocole Cardio Zone 2
@@ -147,7 +157,7 @@ export const DAYS_PROGRAM = [
   { day: 3, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 4, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 5, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 6, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
+  { day: 6, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
   { day: 7, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 8, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 1/3 de la semaine' },
@@ -155,7 +165,7 @@ export const DAYS_PROGRAM = [
   { day: 10, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 11, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 12, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 13, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
+  { day: 13, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
   { day: 14, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 15, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Bilan mi-parcours (Mesure taille)' },
@@ -163,7 +173,7 @@ export const DAYS_PROGRAM = [
   { day: 17, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 18, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 19, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 20, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
+  { day: 20, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
   { day: 21, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 22, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Dernière ligne droite' },
@@ -171,7 +181,7 @@ export const DAYS_PROGRAM = [
   { day: 24, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 25, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 26, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 27, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: '10× (20″ effort / 40″ récup)' },
+  { day: 27, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
   { day: 28, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
   { day: 29, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Avant-dernière séance !' },
   { day: 30, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: 'FINALE ! Mètre ruban final !' }
@@ -181,6 +191,7 @@ export const DAYS_PROGRAM = [
 export const WORKOUT_TYPES = {
   muscu: { label: 'Musculation', color: '#ef233c', bg: 'rgba(239, 35, 60, 0.15)', badgeBg: '#ef233c', icon: 'dumbbell' },
   hiit: { label: 'Fractionné', color: '#ff003c', bg: 'rgba(255, 0, 60, 0.15)', badgeBg: '#ff003c', icon: 'zap' },
+  corde: { label: 'Corde à Sauter', color: '#ff5722', bg: 'rgba(255, 87, 34, 0.15)', badgeBg: '#ff5722', icon: 'flame' },
   zone2: { label: 'Zone 2', color: '#00b4d8', bg: 'rgba(0, 180, 216, 0.15)', badgeBg: '#00b4d8', icon: 'heart-pulse' },
   recup: { label: 'Récup Active', color: '#8d99ae', bg: 'rgba(141, 153, 174, 0.15)', badgeBg: '#8d99ae', icon: 'footprints' },
   repos: { label: 'Repos Total', color: '#4895ef', bg: 'rgba(72, 149, 239, 0.15)', badgeBg: '#4895ef', icon: 'moon' }

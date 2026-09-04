@@ -9,6 +9,7 @@ import {
   FULL_BODY_EXERCISES,
   EQUIPMENT_MODES,
   CARDIO_HIIT_SPEC,
+  CORDE_SAUTER_SPEC,
   CARDIO_ZONE2_SPEC,
   RECUP_ACTIVE_SPEC,
   NUTRITION_GUIDELINES,
@@ -333,6 +334,26 @@ window.openDayDetail = function(dayNum) {
 
         <button class="btn-primary" style="width: 100%; justify-content: center;" onclick="window.openHiitTimerModal()">
           ⏱️ Lancer le Chrono Guidé HIIT (10x 20s/40s)
+        </button>
+      </div>
+    `;
+  } else if (item.type === 'corde') {
+    detailHTML = `
+      <div class="guide-card mb-16">
+        <div class="guide-card-header">
+          <div class="guide-icon-badge" style="background: #ff5722;">🔥</div>
+          <div class="guide-title">Séance Corde à Sauter (~20-25 min)</div>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">${CORDE_SAUTER_SPEC.why}</p>
+
+        <div style="background: rgba(255, 87, 34, 0.1); border-left: 3px solid #ff5722; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;">
+          • <strong>Échauffement :</strong> ${CORDE_SAUTER_SPEC.warmupLabel}<br/>
+          • <strong>Protocole :</strong> ${CORDE_SAUTER_SPEC.protocol}<br/>
+          • <strong>Conseil technique :</strong> ${CORDE_SAUTER_SPEC.tips}
+        </div>
+
+        <button class="btn-primary" style="width: 100%; justify-content: center; background: #ff5722; border-color: #ff5722; box-shadow: 0 8px 25px rgba(255, 87, 34, 0.3);" onclick="window.openHiitTimerModal()">
+          ⏱️ Lancer le Chrono Guidé (Tabata / Intervalles)
         </button>
       </div>
     `;
