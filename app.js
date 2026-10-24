@@ -249,7 +249,7 @@ window.openDayDetail = function(dayNum) {
     detailHTML = `
       <div style="background: rgba(239, 35, 60, 0.08); border-left: 3px solid var(--accent-red); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
         <strong>Mode actif :</strong> ${modeObj.label}<br/>
-        <span style="color: var(--text-muted); font-size: 12px;">Durée estimée : 45 à 60 min. Repos 90s (Deadlift & Clean&Press : 2 min).</span>
+        <span style="color: var(--text-muted); font-size: 12px;">Durée estimée : 45 à 60 min. Repos 60s à 90s (Clean & Press : 2 min).</span>
       </div>
 
       <!-- Workout Sets Overall Progress Card -->
@@ -270,6 +270,7 @@ window.openDayDetail = function(dayNum) {
         <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Chrono de Repos entre séries</div>
         <div class="timer-display" id="rest-timer-text">00:00</div>
         <div class="timer-controls">
+          <button class="btn-primary" onclick="window.startRestTimer(60)">Start 60s</button>
           <button class="btn-primary" onclick="window.startRestTimer(90)">Start 90s</button>
           <button class="btn-primary" onclick="window.startRestTimer(120)">Start 2 min</button>
           <button class="btn-secondary" onclick="window.stopRestTimer()">Stop / Reset</button>
@@ -342,18 +343,19 @@ window.openDayDetail = function(dayNum) {
       <div class="guide-card mb-16">
         <div class="guide-card-header">
           <div class="guide-icon-badge" style="background: #ff5722;">🔥</div>
-          <div class="guide-title">Séance Corde à Sauter (~20-25 min)</div>
+          <div class="guide-title">Séance Corde à Sauter (42 Phases · ~30 min)</div>
         </div>
         <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">${CORDE_SAUTER_SPEC.why}</p>
 
         <div style="background: rgba(255, 87, 34, 0.1); border-left: 3px solid #ff5722; padding: 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px;">
-          • <strong>Échauffement :</strong> ${CORDE_SAUTER_SPEC.warmupLabel}<br/>
-          • <strong>Protocole :</strong> ${CORDE_SAUTER_SPEC.protocol}<br/>
+          • <strong>1. Échauffement :</strong> ${CORDE_SAUTER_SPEC.warmupLabel}<br/>
+          • <strong>2. Bloc 20 tours :</strong> ${CORDE_SAUTER_SPEC.protocol}<br/>
+          • <strong>3. Fin de séance :</strong> ${CORDE_SAUTER_SPEC.cooldownLabel}<br/>
           • <strong>Conseil technique :</strong> ${CORDE_SAUTER_SPEC.tips}
         </div>
 
-        <button class="btn-primary" style="width: 100%; justify-content: center; background: #ff5722; border-color: #ff5722; box-shadow: 0 8px 25px rgba(255, 87, 34, 0.3);" onclick="window.openHiitTimerModal()">
-          ⏱️ Lancer le Chrono Guidé (Tabata / Intervalles)
+        <button class="btn-primary" style="width: 100%; justify-content: center; background: #ff5722; border-color: #ff5722; box-shadow: 0 8px 25px rgba(255, 87, 34, 0.3);" onclick="window.openRopeTimerModal()">
+          ⏱️ Lancer le Chrono Guidé (42 Phases)
         </button>
       </div>
     `;
@@ -645,6 +647,236 @@ function advanceHiitPhase() {
     hiitState.secondsLeft = 0;
     if (hiitTimerInterval) clearInterval(hiitTimerInterval);
     hiitState.active = false;
+    playAudioBeep(1000, 0.8, 'triangle');
+  }
+}
+
+// ==========================================================================
+// CHRONO CORDE À SAUTER (42 PHASES)
+// 1. Échauffement (5 min)
+// 20× [ 20s Pause / 40s Corde à sauter ]
+// 42. Retour au calme / Étirements (5 min)
+// ==========================================================================
+
+function generateRopePhases() {
+  const phases = [];
+
+  // Phase 1 : 5 minutes d'échauffement
+  phases.push({
+    phaseIndex: 1,
+    name: 'ÉCHAUFFEMENT',
+    type: 'warmup',
+    duration: 300, // 5 min = 300 s
+    label: 'Échauffement articulaire & petits sautillements légers',
+    badgeClass: 'hiit-phase-warmup'
+  });
+
+  // 20 fois : { 20s de pause suivi de 40s de corde à sauter }
+  for (let r = 1; r <= 20; r++) {
+    // Phase pause (20s)
+    phases.push({
+      phaseIndex: phases.length + 1,
+      name: `PAUSE (TOUR ${r}/20)`,
+      type: 'pause',
+      round: r,
+      totalRounds: 20,
+      duration: 20,
+      label: 'Respirez profondément, relâchez les épaules',
+      badgeClass: 'rope-phase-pause'
+    });
+
+    // Phase corde (40s)
+    phases.push({
+      phaseIndex: phases.length + 1,
+      name: `CORDE À SAUTER (TOUR ${r}/20)`,
+      type: 'jump',
+      round: r,
+      totalRounds: 20,
+      duration: 40,
+      label: '40 SEC DE SAUTS DYNAMIQUES !',
+      badgeClass: 'rope-phase-jump'
+    });
+  }
+
+  // Phase 42 : 5 minutes de retour au calme / étirements
+  phases.push({
+    phaseIndex: 42,
+    name: 'RETOUR AU CALME & ÉTIREMENTS',
+    type: 'cooldown',
+    duration: 300, // 5 min = 300 s
+    label: 'Marche lente, respiration ventrale & étirements doux',
+    badgeClass: 'hiit-phase-cooldown'
+  });
+
+  return phases;
+}
+
+const ROPE_PHASES = generateRopePhases();
+let ropeTimerInterval = null;
+let ropeState = {
+  active: false,
+  currentPhaseIdx: 0,
+  secondsLeft: 300,
+  isPaused: false,
+  finished: false
+};
+
+window.openRopeTimerModal = function() {
+  window.closeModal('day-modal');
+  const modal = document.getElementById('rope-modal');
+  if (modal) modal.classList.add('open');
+  resetRopeState();
+  renderRopeTimer();
+};
+
+function resetRopeState() {
+  if (ropeTimerInterval) clearInterval(ropeTimerInterval);
+  ropeTimerInterval = null;
+  ropeState = {
+    active: false,
+    currentPhaseIdx: 0,
+    secondsLeft: ROPE_PHASES[0].duration,
+    isPaused: false,
+    finished: false
+  };
+}
+
+function renderRopeTimer() {
+  const body = document.getElementById('rope-modal-body');
+  if (!body) return;
+
+  if (ropeState.finished) {
+    body.innerHTML = `
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <h2>Chrono Corde à Sauter</h2>
+          <p>42 phases complétées !</p>
+        </div>
+        <button class="close-btn" onclick="window.closeModal('rope-modal')">✕</button>
+      </div>
+
+      <div class="hiit-container">
+        <div class="hiit-phase-badge rope-phase-jump" style="font-size: 16px;">🏆 42 PHASES VALIDÉES !</div>
+        <div class="hiit-timer-large" style="color: var(--color-green); margin: 16px 0;">SÉANCE TERMINÉE</div>
+        <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 20px;">
+          Félicitations ! Vous avez complété les 20 blocs de corde ainsi que l'échauffement et le retour au calme.
+        </p>
+        <button class="btn-primary" style="background: #ff5722; border-color: #ff5722; width: 100%; justify-content: center;" onclick="window.resetRopeTimer()">
+          Recommencer la séance
+        </button>
+      </div>
+    `;
+    return;
+  }
+
+  const currentPhase = ROPE_PHASES[ropeState.currentPhaseIdx];
+  const m = Math.floor(ropeState.secondsLeft / 60);
+  const s = ropeState.secondsLeft % 60;
+  const timeFormatted = `${m < 10 ? '0' + m : m}:${s < 10 ? '0' + s : s}`;
+
+  body.innerHTML = `
+    <div class="modal-header">
+      <div class="modal-title-group">
+        <h2>Chrono Corde à Sauter (42 Phases)</h2>
+        <p>5′ échauff. + 20× (20″ pause / 40″ corde) + 5′ calme</p>
+      </div>
+      <button class="close-btn" onclick="window.closeModal('rope-modal')">✕</button>
+    </div>
+
+    <div class="hiit-container">
+      <div class="rope-phase-indicator">
+        PHASE ${currentPhase.phaseIndex} / 42
+      </div>
+
+      <div class="hiit-phase-badge ${currentPhase.badgeClass}">
+        ${currentPhase.name}
+      </div>
+
+      <div class="hiit-timer-large" style="${currentPhase.type === 'jump' ? 'color: #ff5722; text-shadow: 0 0 20px rgba(255,87,34,0.5);' : ''}">
+        ${timeFormatted}
+      </div>
+
+      <div class="hiit-round-counter">
+        ${currentPhase.round ? `<strong>Tour ${currentPhase.round} / ${currentPhase.totalRounds}</strong><br/>` : ''}
+        <span style="font-size: 13px;">${currentPhase.label}</span>
+      </div>
+
+      <!-- Overall progress bar across 42 phases -->
+      <div class="progress-bar-container" style="max-width: 320px; margin: 0 auto 16px;">
+        <div class="progress-bar-fill" style="width: ${Math.round(((currentPhase.phaseIndex) / 42) * 100)}%; background: #ff5722;"></div>
+      </div>
+
+      <div class="timer-controls">
+        ${!ropeState.active ? `
+          <button class="btn-primary" style="background: #ff5722; border-color: #ff5722;" onclick="window.startRopeTimer()">DÉMARRER</button>
+        ` : `
+          <button class="btn-secondary" onclick="window.togglePauseRope()">
+            ${ropeState.isPaused ? 'REPRENDRE' : 'PAUSE'}
+          </button>
+        `}
+        <button class="btn-secondary" onclick="window.skipRopePhase()">SUIVANT ⏭️</button>
+        <button class="btn-secondary" onclick="window.resetRopeTimer()">RESET</button>
+      </div>
+    </div>
+  `;
+}
+
+window.startRopeTimer = function() {
+  if (ropeState.active) return;
+  ropeState.active = true;
+  ropeState.isPaused = false;
+  playAudioBeep(800, 0.2);
+
+  ropeTimerInterval = setInterval(() => {
+    if (ropeState.isPaused) return;
+
+    // Bip de compte à rebours 3, 2, 1 s
+    if (ropeState.secondsLeft <= 4 && ropeState.secondsLeft > 1) {
+      playAudioBeep(700, 0.08, 'sine');
+    }
+
+    ropeState.secondsLeft--;
+    if (ropeState.secondsLeft <= 0) {
+      advanceRopePhase();
+    }
+    renderRopeTimer();
+  }, 1000);
+  renderRopeTimer();
+};
+
+window.togglePauseRope = function() {
+  ropeState.isPaused = !ropeState.isPaused;
+  renderRopeTimer();
+};
+
+window.skipRopePhase = function() {
+  advanceRopePhase();
+  renderRopeTimer();
+};
+
+window.resetRopeTimer = function() {
+  resetRopeState();
+  renderRopeTimer();
+};
+
+function advanceRopePhase() {
+  if (ropeState.currentPhaseIdx < ROPE_PHASES.length - 1) {
+    ropeState.currentPhaseIdx++;
+    const nextPhase = ROPE_PHASES[ropeState.currentPhaseIdx];
+    ropeState.secondsLeft = nextPhase.duration;
+
+    if (nextPhase.type === 'jump') {
+      playAudioBeep(1200, 0.5, 'square');
+    } else if (nextPhase.type === 'pause') {
+      playAudioBeep(520, 0.35, 'sine');
+    } else if (nextPhase.type === 'cooldown') {
+      playAudioBeep(750, 0.5, 'triangle');
+    }
+  } else {
+    // Terminé les 42 phases
+    if (ropeTimerInterval) clearInterval(ropeTimerInterval);
+    ropeState.active = false;
+    ropeState.finished = true;
     playAudioBeep(1000, 0.8, 'triangle');
   }
 }

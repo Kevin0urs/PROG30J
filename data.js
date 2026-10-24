@@ -28,18 +28,30 @@ export const FULL_BODY_EXERCISES = [
     }
   },
   {
-    id: 'deadlift',
-    name: 'Deadlift (Soulevé de Terre)',
-    focus: 'Chaîne postérieure (Ischios, Fessiers, Dos)',
+    id: 'woodchopper',
+    name: 'Woodchopper (Bûcheron) - Abdos',
+    focus: 'Obliques, Grand droit & Gainage en torsion',
     sets: 4,
-    reps: '6-8',
-    tempo: '20X0',
-    rest: 120,
+    reps: '12-15 / côté',
+    tempo: '2010 (2s descente / 1s retour)',
+    rest: 60,
     variations: {
-      salle: { title: 'Deadlift Trap Bar', tip: 'Dos plat, gainage abdominal maximal. Poussez fort dans le sol avec les talons.' },
-      maison: { title: 'Soulevé de Terre aux Haltères ou Kettlebell', tip: 'Gardez les poids très proches des tibias et des cuisses durant tout le mouvement.' },
-      deplacement: { title: 'Soulevé de Terre jambes semi-tendues à l\'Élastique', tip: 'Marchez sur l\'élastique doublé, attrapez le milieu et redressez le bassin en contractant les fessiers.' },
-      poidscorps: { title: 'Single-Leg Romanian Deadlift (Poids du corps) + Good Mornings', tip: 'Basculez sur une jambe, buste à l\'horizontale. 8-10 reps par jambe avec contrôle total.' }
+      salle: { 
+        title: 'Le "Woodchopper" à la poulie ou à l\'haltère', 
+        tip: 'Debout, haltère tenu à deux mains au-dessus d\'une épaule, descendez en diagonale vers le genou opposé en pivotant le buste (Travaille obliques + grand droit + gainage en torsion). 4 × 12-15 reps de chaque côté, tempo contrôlé 2 s descente / 1 s retour.' 
+      },
+      maison: { 
+        title: 'Le "Woodchopper" à l\'haltère (bûcheron)', 
+        tip: 'Debout, haltère tenu à deux mains au-dessus d\'une épaule, descendez en diagonale vers le genou opposé en pivotant le buste (Travaille obliques + grand droit + gainage en torsion). 4 × 12-15 reps de chaque côté, tempo contrôlé 2 s descente / 1 s retour.' 
+      },
+      deplacement: { 
+        title: 'Woodchopper à la bande élastique', 
+        tip: 'Élastique accroché en hauteur ou bloqué sous le pied opposé. Tenez la bande à 2 mains et pivotez en diagonale en gainant fermement le tronc. 4 × 12-15 reps / côté.' 
+      },
+      poidscorps: { 
+        title: 'Genou-coude debout', 
+        tip: 'Debout, mains derrière la tête, montez le genou vers le coude opposé en crispant l\'oblique. Le crunch du buste + la flexion de hanche reproduisent les deux fonctions du woodchopper. 4 × 12–15 reps / côté, pause 1 s au crunch.' 
+      }
     }
   },
   {
@@ -121,12 +133,14 @@ export const CARDIO_HIIT_SPEC = {
   why: 'Les efforts courts et explosifs vident vos réserves de glycogène et prolongent la dépense énergétique des heures après la séance (effet EPOC). Redoutable sur le gras du ventre.'
 };
 
-// Protocole Corde à Sauter
+// Protocole Corde à Sauter (42 Phases)
 export const CORDE_SAUTER_SPEC = {
-  durationTotal: '20-25 min',
+  durationTotal: '30 min (42 phases au chrono)',
   frequency: '1× par semaine',
-  warmupLabel: '5 min · Mobilisation des chevilles, poignets & petits sautillements légers sans corde',
-  protocol: '10 à 12 tours de [30 sec Saut dynamique / 30 sec Repos] (ou 45s / 15s)',
+  totalPhases: 42,
+  warmupLabel: 'Phase 1 : 5 minutes d\'échauffement',
+  protocol: 'Phases 2 à 41 : 20 fois [20 sec de pause suivi de 40 sec de corde à sauter]',
+  cooldownLabel: 'Phase 42 : 5 minutes de retour au calme / étirements',
   why: 'Brûle-graisse intense et renforcement complet de la sangle abdominale, du système cardiovasculaire et de l\'agilité sans impacter la récupération musculaire.',
   tips: 'Sautez sur les avant-pieds, coudes collés aux côtes. Le mouvement vient uniquement de la rotation des poignets.'
 };
@@ -157,7 +171,7 @@ export const DAYS_PROGRAM = [
   { day: 3, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 4, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 5, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 6, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
+  { day: 6, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '42 phases : 5′ échauff. + 20× (20″ pause / 40″ corde) + 5′ calme' },
   { day: 7, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 8, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 1/3 de la semaine' },
@@ -165,7 +179,7 @@ export const DAYS_PROGRAM = [
   { day: 10, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 11, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 12, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 13, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
+  { day: 13, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '42 phases : 5′ échauff. + 20× (20″ pause / 40″ corde) + 5′ calme' },
   { day: 14, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 15, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Bilan mi-parcours (Mesure taille)' },
@@ -173,7 +187,7 @@ export const DAYS_PROGRAM = [
   { day: 17, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 18, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 19, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 20, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
+  { day: 20, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '42 phases : 5′ échauff. + 20× (20″ pause / 40″ corde) + 5′ calme' },
   { day: 21, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
 
   { day: 22, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Dernière ligne droite' },
@@ -181,7 +195,7 @@ export const DAYS_PROGRAM = [
   { day: 24, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 2/3 de la semaine' },
   { day: 25, type: 'zone2', title: 'Cardio Zone 2 (Endurance)', subtitle: '45 min allure continue' },
   { day: 26, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Séance 3/3 de la semaine' },
-  { day: 27, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '10-12 tours (30″ sauts / 30″ repos)' },
+  { day: 27, type: 'corde', title: 'Séance Corde à Sauter', subtitle: '42 phases : 5′ échauff. + 20× (20″ pause / 40″ corde) + 5′ calme' },
   { day: 28, type: 'repos', title: 'Repos & Sommeil', subtitle: 'Recharge système nerveux' },
   { day: 29, type: 'muscu', title: 'Séance Musculation Full Body', subtitle: 'Avant-dernière séance !' },
   { day: 30, type: 'hiit', title: 'Cardio Fractionné (HIIT)', subtitle: 'FINALE ! Mètre ruban final !' }

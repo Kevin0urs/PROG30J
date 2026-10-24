@@ -787,6 +787,16 @@ body {
 .hiit-phase-sprint { background: var(--accent-red); color: #fff; animation: pulse 1s infinite alternate; }
 .hiit-phase-rest { background: var(--color-green); color: #fff; }
 .hiit-phase-cooldown { background: var(--color-purple); color: #fff; }
+.rope-phase-jump { background: #ff5722; color: #fff; animation: pulse 1s infinite alternate; box-shadow: 0 0 15px rgba(255, 87, 34, 0.4); }
+.rope-phase-pause { background: #0284c7; color: #fff; }
+.rope-phase-indicator {
+  font-size: 13px;
+  font-weight: 800;
+  color: #ff5722;
+  margin-bottom: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
 
 @keyframes pulse {
   from { transform: scale(1); box-shadow: 0 0 10px var(--accent-red-glow); }
