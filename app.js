@@ -249,7 +249,7 @@ window.openDayDetail = function(dayNum) {
     detailHTML = `
       <div style="background: rgba(239, 35, 60, 0.08); border-left: 3px solid var(--accent-red); padding: 10px 14px; border-radius: 8px; margin-bottom: 14px; font-size: 13px;">
         <strong>Mode actif :</strong> ${modeObj.label}<br/>
-        <span style="color: var(--text-muted); font-size: 12px;">Durée estimée : 45 à 60 min. Repos 60s à 90s (Clean & Press : 2 min).</span>
+        <span style="color: var(--text-muted); font-size: 12px;">Durée estimée : 45 min. Repos : 60s entre chaque série.</span>
       </div>
 
       <!-- Workout Sets Overall Progress Card -->
@@ -267,12 +267,10 @@ window.openDayDetail = function(dayNum) {
 
       <!-- Built-in Rest Timer -->
       <div class="rest-timer-box">
-        <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Chrono de Repos entre séries</div>
+        <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--text-muted);">Chrono de Repos entre séries (60s)</div>
         <div class="timer-display" id="rest-timer-text">00:00</div>
         <div class="timer-controls">
           <button class="btn-primary" onclick="window.startRestTimer(60)">Start 60s</button>
-          <button class="btn-primary" onclick="window.startRestTimer(90)">Start 90s</button>
-          <button class="btn-primary" onclick="window.startRestTimer(120)">Start 2 min</button>
           <button class="btn-secondary" onclick="window.stopRestTimer()">Stop / Reset</button>
         </div>
       </div>

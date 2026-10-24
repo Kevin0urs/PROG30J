@@ -19,7 +19,7 @@ export const FULL_BODY_EXERCISES = [
     sets: 3,
     reps: '10-12 / jambe',
     tempo: '2010',
-    rest: 90,
+    rest: 60,
     variations: {
       salle: { title: 'Fentes Marchées avec Haltères ou Barre', tip: 'Gardez le buste droit, genou arrière frôle le sol sans impacter brutalement.' },
       maison: { title: 'Fentes Marchées avec Haltères ou sous Élastique', tip: 'Si vous avez des haltères, tenez-les le long du corps. Sinon, bloquez l\'élastique sous le pied avant.' },
@@ -61,7 +61,7 @@ export const FULL_BODY_EXERCISES = [
     sets: 4,
     reps: '8-10',
     tempo: '20X0',
-    rest: 90,
+    rest: 60,
     variations: {
       salle: { title: 'Pendlay Row (Barre au sol à chaque rep)', tip: 'Explosif à la montée, buste fixe parallèle au sol, pas de triche avec le bas du dos.' },
       maison: { title: 'Rowing Buste Penché aux Haltères ou Élastique', tip: 'Tirez les coudes vers les hanches en resserrant les omoplates en haut.' },
@@ -76,7 +76,7 @@ export const FULL_BODY_EXERCISES = [
     sets: 4,
     reps: '6-10',
     tempo: '2011',
-    rest: 90,
+    rest: 60,
     variations: {
       salle: { title: 'Tractions Supination (ou Tirage Vertical)', tip: 'Prise en supination (paumes vers vous). Remplaçable par tirage poulie haute.' },
       maison: { title: 'Tractions Barre de porte ou Tirage Haut Élastique', tip: 'Si vous avez une barre de porte, faites des tractions. Sinon accrochez l\'élastique en hauteur.' },
@@ -91,7 +91,7 @@ export const FULL_BODY_EXERCISES = [
     sets: 3,
     reps: '8-12',
     tempo: '3010',
-    rest: 90,
+    rest: 60,
     variations: {
       salle: { title: 'Dips Barres Parallèles', tip: 'Descendez sous 3 secondes. Remplaçable par pompes (max reps) si besoin.' },
       maison: { title: 'Dips sur Chaise / Banc ou Pompes surélevées', tip: 'Pieds au sol ou surélevés. Gardez les coudes serrés vers l\'arrière.' },
@@ -106,7 +106,7 @@ export const FULL_BODY_EXERCISES = [
     sets: 3,
     reps: '6-8',
     tempo: 'Rapide / Explosif',
-    rest: 120,
+    rest: 60,
     variations: {
       salle: { title: 'Clean & Press Barre ou Haltères / KB', tip: 'Épaulé explosif puis développé militaire au-dessus de la tête. Technique avant charge !' },
       maison: { title: 'Dumbbell / Kettlebell Clean & Press', tip: 'Départ sous les genoux, extension explosive des hanches puis poussée au-dessus de la tête.' },
