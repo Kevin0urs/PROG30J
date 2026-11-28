@@ -4,6 +4,7 @@
  */
 
 import {
+  ACTIVITY_KEYS,
   DAYS_PROGRAM,
   WORKOUT_TYPES,
   FULL_BODY_EXERCISES,
@@ -18,12 +19,67 @@ import {
 
 const STORAGE_KEY = 'FITMASS_30_PROGRESS_V1';
 
-// Initial Application State
+// Initial Application State (v2: calendar dates 'YYYY-MM-DD')
 let state = {
-  days: {}, // { 1: { e: false, n: false, s: false, notes: '' }, ... }
+  version: 2,
+  days: {}, // { '2026-11-28': { activity: 'muscu'|'zone2'|'hiit'|'corde'|'repos'|null, e: false, n: false, s: false, notes: '', sets: {} } }
   equipmentMode: 'salle',
   waist: { day1: '', day15: '', day30: '' }
 };
+
+// ==========================================================================
+// DATE HELPERS (Local Timezone Safe)
+// ==========================================================================
+
+function formatDateStr(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getTodayDateStr() {
+  return formatDateStr(new Date());
+}
+
+function parseDateStr(dateStr) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  return new Date(y, m - 1, d);
+}
+
+function addDays(dateStr, delta) {
+  const dt = parseDateStr(dateStr);
+  dt.setDate(dt.getDate() + delta);
+  return formatDateStr(dt);
+}
+
+function isIsoDateKey(key) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(key);
+}
+
+const WEEKDAYS_FR = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+const MONTHS_FR = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+
+function formatFrenchDateLabel(dateStr) {
+  const dt = parseDateStr(dateStr);
+  const today = getTodayDateStr();
+  const yesterday = addDays(today, -1);
+  const tomorrow = addDays(today, 1);
+
+  const dayName = WEEKDAYS_FR[dt.getDay()];
+  const dayNum = dt.getDate();
+  const monthName = MONTHS_FR[dt.getMonth()];
+
+  if (dateStr === today) return `Aujourd'hui • ${dayName} ${dayNum} ${monthName}`;
+  if (dateStr === yesterday) return `Hier • ${dayName} ${dayNum} ${monthName}`;
+  if (dateStr === tomorrow) return `Demain • ${dayName} ${dayNum} ${monthName}`;
+  return `${dayName} ${dayNum} ${monthName} ${dt.getFullYear()}`;
+}
+
+// Selected Calendar State
+let selectedDateStr = getTodayDateStr();
+let viewYear = new Date().getFullYear();
+let viewMonth = new Date().getMonth(); // 0-11
 
 // Timer State
 let restTimerInterval = null;
@@ -60,28 +116,117 @@ function playAudioBeep(freq = 800, duration = 0.2, type = 'sine') {
   }
 }
 
+// Ensure a day record exists with all required fields
+function getDayData(dateStr) {
+  if (!state.days[dateStr]) {
+    return { activity: null, e: false, n: false, s: false, notes: '', sets: {} };
+  }
+  const d = state.days[dateStr];
+  return {
+    activity: d.activity ?? null,
+    e: !!d.e,
+    n: !!d.n,
+    s: !!d.s,
+    notes: d.notes || '',
+    sets: d.sets || {}
+  };
+}
+
+function ensureDayData(dateStr) {
+  state.days[dateStr] = getDayData(dateStr);
+  return state.days[dateStr];
+}
+
+// Migrate legacy 1..30 numeric state to date-keyed calendar state (v2)
+function migrateStateIfNeeded(rawState) {
+  if (!rawState || typeof rawState !== 'object') {
+    return { version: 2, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
+  }
+
+  const rawDays = rawState.days || {};
+  const keys = Object.keys(rawDays);
+  const hasIsoKeys = keys.some(isIsoDateKey);
+  const numericKeys = keys.filter(k => /^\d+$/.test(k)).map(Number).sort((a, b) => a - b);
+
+  let migratedDays = {};
+
+  if (!hasIsoKeys && numericKeys.length > 0) {
+    // Find the highest legacy day with any recorded progress
+    let maxActiveDay = 0;
+    numericKeys.forEach(num => {
+      const d = rawDays[num];
+      if (!d) return;
+      const hasSets = d.sets && Object.values(d.sets).some(Boolean);
+      if (d.e || d.n || d.s || (d.notes && d.notes.trim() !== '') || hasSets) {
+        if (num > maxActiveDay) maxActiveDay = num;
+      }
+    });
+
+    if (maxActiveDay > 0) {
+      const todayStr = getTodayDateStr();
+      for (let i = 1; i <= 30; i++) {
+        const old = rawDays[i];
+        if (!old) continue;
+        const hasSets = old.sets && Object.values(old.sets).some(Boolean);
+        const hasAny = old.e || old.n || old.s || (old.notes && old.notes.trim() !== '') || hasSets;
+        if (!hasAny) continue;
+
+        const dateStr = addDays(todayStr, i - maxActiveDay);
+        const legacyType = DAYS_PROGRAM[i - 1] ? DAYS_PROGRAM[i - 1].type : null;
+        const activity = old.e ? legacyType : (hasSets ? 'muscu' : null);
+
+        migratedDays[dateStr] = {
+          activity,
+          e: !!old.e,
+          n: !!old.n,
+          s: !!old.s,
+          notes: old.notes || '',
+          sets: old.sets || {}
+        };
+      }
+    }
+  } else {
+    // Copy ISO date entries cleanly
+    keys.forEach(k => {
+      if (isIsoDateKey(k) && rawDays[k]) {
+        const d = rawDays[k];
+        migratedDays[k] = {
+          activity: d.activity ?? null,
+          e: !!d.e,
+          n: !!d.n,
+          s: !!d.s,
+          notes: d.notes || '',
+          sets: d.sets || {}
+        };
+      }
+    });
+  }
+
+  return {
+    version: 2,
+    days: migratedDays,
+    equipmentMode: rawState.equipmentMode || 'salle',
+    waist: rawState.waist || { day1: '', day15: '', day30: '' }
+  };
+}
+
 // Load state from localStorage
 function loadState() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (saved) {
     try {
-      state = JSON.parse(saved);
+      const parsed = JSON.parse(saved);
+      const needsSave = parsed.version !== 2;
+      state = migrateStateIfNeeded(parsed);
+      if (needsSave) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
     } catch (e) {
       console.error('Error reading localStorage', e);
     }
+  } else {
+    state = { version: 2, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
   }
-
-  // Fill default values for all 30 days if missing
-  for (let i = 1; i <= 30; i++) {
-    if (!state.days[i]) {
-      state.days[i] = { e: false, n: false, s: false, notes: '', sets: {} };
-    } else if (!state.days[i].sets) {
-      state.days[i].sets = {};
-    }
-  }
-
-  if (!state.equipmentMode) state.equipmentMode = 'salle';
-  if (!state.waist) state.waist = { day1: '', day15: '', day30: '' };
 }
 
 // Save state to localStorage
@@ -90,11 +235,13 @@ function saveState() {
   renderStatsOverview();
 }
 
-// Global Stats Calculation
+// Global Stats Calculation (Rolling last 30 days up to today)
 function calculateStats() {
+  const todayStr = getTodayDateStr();
   let eCount = 0, nCount = 0, sCount = 0, perfectDays = 0;
-  for (let i = 1; i <= 30; i++) {
-    const d = state.days[i] || { e: false, n: false, s: false };
+  for (let offset = 29; offset >= 0; offset--) {
+    const dateStr = addDays(todayStr, -offset);
+    const d = getDayData(dateStr);
     if (d.e) eCount++;
     if (d.n) nCount++;
     if (d.s) sCount++;
@@ -123,6 +270,77 @@ function renderStatsOverview() {
     const pct = Math.round((totalChecks / maxChecks) * 100);
     elBar.style.width = `${pct}%`;
   }
+}
+
+// ==========================================================================
+// ADAPTIVE RECOMMENDATION ENGINE
+// Rythme de référence : la musculation revient 1 fois toutes les 2 activités,
+// entrecoupée des 3 autres (HIIT, Endurance, Corde à sauter).
+// Les pauses ('repos') ne cassent jamais le rythme.
+// ==========================================================================
+
+const CARDIO_CYCLE_ORDER = ['hiit', 'zone2', 'corde'];
+
+function getRecommendationForDate(targetDateStr) {
+  // Collect all real workout days strictly before targetDateStr
+  const priorWorkouts = Object.keys(state.days)
+    .filter(k => isIsoDateKey(k) && k < targetDateStr)
+    .sort()
+    .map(dateStr => ({ dateStr, activity: state.days[dateStr].activity }))
+    .filter(entry => ACTIVITY_KEYS.includes(entry.activity));
+
+  if (priorWorkouts.length === 0) {
+    return {
+      type: 'muscu',
+      reason: 'Début de cycle : commencez par la Musculation Full Body'
+    };
+  }
+
+  const lastWorkout = priorWorkouts[priorWorkouts.length - 1];
+
+  // If the last performed workout was NOT muscu, recommend muscu (1 every 2 activities)
+  if (lastWorkout.activity !== 'muscu') {
+    const lastLabel = WORKOUT_TYPES[lastWorkout.activity]?.label || lastWorkout.activity;
+    return {
+      type: 'muscu',
+      reason: `Alternance 1/2 : votre dernière séance était ${lastLabel}`
+    };
+  }
+
+  // Last performed workout WAS muscu -> pick among the 3 cardio/other activities
+  const windowStart = addDays(targetDateStr, -21);
+  const recentCounts = { hiit: 0, zone2: 0, corde: 0 };
+  const lastDoneDate = { hiit: '', zone2: '', corde: '' };
+
+  priorWorkouts.forEach(({ dateStr, activity }) => {
+    if (CARDIO_CYCLE_ORDER.includes(activity)) {
+      if (dateStr >= windowStart) {
+        recentCounts[activity]++;
+      }
+      lastDoneDate[activity] = dateStr;
+    }
+  });
+
+  // Sort candidates by: 1) lowest recent count, 2) oldest lastDoneDate ('' first), 3) reference order
+  const sorted = [...CARDIO_CYCLE_ORDER].sort((a, b) => {
+    if (recentCounts[a] !== recentCounts[b]) {
+      return recentCounts[a] - recentCounts[b];
+    }
+    if (lastDoneDate[a] !== lastDoneDate[b]) {
+      if (!lastDoneDate[a]) return -1;
+      if (!lastDoneDate[b]) return 1;
+      return lastDoneDate[a].localeCompare(lastDoneDate[b]);
+    }
+    return CARDIO_CYCLE_ORDER.indexOf(a) - CARDIO_CYCLE_ORDER.indexOf(b);
+  });
+
+  const best = sorted[0];
+  const bestLabel = WORKOUT_TYPES[best].label;
+  const reason = recentCounts[best] === 0
+    ? `Équilibre cardio : ${bestLabel} non pratiquée récemment`
+    : `Alternance après Musculation : ${bestLabel} la moins récente`;
+
+  return { type: best, reason };
 }
 
 // Render Equipment Selector
@@ -155,75 +373,238 @@ function renderEquipmentSelector() {
       state.equipmentMode = e.currentTarget.getAttribute('data-mode');
       saveState();
       renderEquipmentSelector();
-      renderDaysGrid();
+      renderSelectedDayCard();
+      renderCalendar();
     });
   });
 }
 
-// Render 30 Days Grid
-function renderDaysGrid() {
-  const grid = document.getElementById('days-grid-container');
-  if (!grid) return;
+// ==========================================================================
+// SELECTED DAY QUICK ACTION CARD + CALENDAR VIEW
+// ==========================================================================
 
-  grid.innerHTML = DAYS_PROGRAM.map(item => {
-    const dayNum = item.day;
-    const dayData = state.days[dayNum] || { e: false, n: false, s: false };
-    const wType = WORKOUT_TYPES[item.type];
-    const isCompleted = dayData.e && dayData.n && dayData.s;
+function renderSelectedDayCard() {
+  const container = document.getElementById('selected-day-card-container');
+  if (!container) return;
 
-    return `
-      <div class="day-card ${isCompleted ? 'completed' : ''}" id="day-card-${dayNum}">
-        <div class="day-card-header">
-          <span class="day-number-badge">JOUR ${dayNum < 10 ? '0' + dayNum : dayNum}</span>
-          <span class="day-type-tag" style="background:${wType.bg}; color:${wType.color};">
-            ${wType.label}
-          </span>
+  const dayData = getDayData(selectedDateStr);
+  const rec = getRecommendationForDate(selectedDateStr);
+  const recType = WORKOUT_TYPES[rec.type];
+  const activeType = dayData.activity ? WORKOUT_TYPES[dayData.activity] : null;
+  const isToday = selectedDateStr === getTodayDateStr();
+
+  const choiceKeys = ['muscu', 'zone2', 'hiit', 'corde', 'repos'];
+
+  container.innerHTML = `
+    <div class="selected-day-card">
+      <!-- Date Header Navigation -->
+      <div class="selected-day-header">
+        <button class="cal-nav-btn" onclick="window.shiftSelectedDate(-1)" title="Jour précédent">‹</button>
+        <div class="selected-day-title-wrap">
+          <div class="selected-day-date">${formatFrenchDateLabel(selectedDateStr)}</div>
+          ${!isToday ? `<button class="today-pill-btn" onclick="window.jumpToToday()">Revenir à aujourd'hui</button>` : ''}
         </div>
+        <button class="cal-nav-btn" onclick="window.shiftSelectedDate(1)" title="Jour suivant">›</button>
+      </div>
 
-        <div class="day-title">${item.title}</div>
-        <div class="day-subtitle">${item.subtitle}</div>
-
-        <div class="check-buttons-row">
-          <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheck(${dayNum}, 'e')">
-            <span class="letter">E</span>
-            <span class="sub">Entraînement</span>
-          </button>
-          <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheck(${dayNum}, 'n')" title="Valider si YAZIO indique une journée verte (déficit calorique)">
-            <span class="letter">N</span>
-            <span class="sub">YAZIO Vert</span>
-          </button>
-          <button class="check-btn ${dayData.s ? 's-checked' : ''}" onclick="window.toggleCheck(${dayNum}, 's')">
-            <span class="letter">S</span>
-            <span class="sub">Sommeil 8h</span>
-          </button>
+      <!-- Adaptive Recommendation Banner -->
+      <div class="recommendation-banner" style="border-left-color: ${recType.color};">
+        <div class="rec-info">
+          <div class="rec-eyebrow">💡 Recommandation du jour</div>
+          <div class="rec-title" style="color: ${recType.color};">${recType.emoji} ${recType.label}</div>
+          <div class="rec-reason">${rec.reason}</div>
         </div>
+        ${dayData.activity !== rec.type ? `
+          <button class="rec-apply-btn" style="background: ${recType.badgeBg};" onclick="window.selectDayActivity('${selectedDateStr}', '${rec.type}')">
+            Choisir
+          </button>
+        ` : `
+          <span class="rec-followed-badge">✓ Choisie</span>
+        `}
+      </div>
 
-        <button class="day-open-btn" onclick="window.openDayDetail(${dayNum})">
-          <span>Voir la séance & détails</span> →
+      <!-- 1-Tap Activity / Pause Chooser -->
+      <div class="activity-picker-label">Votre choix pour ce jour (1 tap) :</div>
+      <div class="activity-picker-grid">
+        ${choiceKeys.map(key => {
+          const wt = WORKOUT_TYPES[key];
+          const isSelected = dayData.activity === key;
+          const isRec = rec.type === key;
+          return `
+            <button
+              class="activity-pick-btn ${isSelected ? 'selected' : ''} ${isRec && !isSelected ? 'recommended-hint' : ''}"
+              style="${isSelected ? `background: ${wt.bg}; border-color: ${wt.color}; color: #fff; box-shadow: 0 0 14px ${wt.bg};` : ''}"
+              onclick="window.selectDayActivity('${selectedDateStr}', '${key}')">
+              <span class="act-emoji">${wt.emoji}</span>
+              <span class="act-label">${wt.label}</span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+
+      <!-- Launch Workout / Details Button when an activity is selected -->
+      ${activeType && dayData.activity !== 'repos' ? `
+        <button class="open-session-btn" style="background: ${activeType.badgeBg};" onclick="window.openDayDetail('${selectedDateStr}')">
+          <span>▶ Ouvrir la séance : ${activeType.label}</span>
+        </button>
+      ` : `
+        <button class="day-open-btn" style="margin-top: 10px;" onclick="window.openDayDetail('${selectedDateStr}')">
+          <span>${dayData.activity === 'repos' ? '🌙 Détails du jour de pause' : '📋 Voir les détails du jour'}</span> →
+        </button>
+      `}
+
+      <!-- Daily E / N / S Tracking (Unchanged) -->
+      <div class="check-buttons-row mt-12">
+        <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 'e')">
+          <span class="letter">E</span>
+          <span class="sub">Entraînement</span>
+        </button>
+        <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 'n')" title="Valider si YAZIO indique une journée verte (déficit calorique)">
+          <span class="letter">N</span>
+          <span class="sub">YAZIO Vert</span>
+        </button>
+        <button class="check-btn ${dayData.s ? 's-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 's')">
+          <span class="letter">S</span>
+          <span class="sub">Sommeil 8h</span>
         </button>
       </div>
-    `;
-  }).join('');
+    </div>
+  `;
 }
 
-// Toggle Checkbox (E, N, S)
-window.toggleCheck = function(dayNum, key) {
-  if (!state.days[dayNum]) {
-    state.days[dayNum] = { e: false, n: false, s: false, notes: '' };
+function renderCalendar() {
+  const container = document.getElementById('calendar-view-container');
+  if (!container) return;
+
+  const todayStr = getTodayDateStr();
+  const firstDay = new Date(viewYear, viewMonth, 1);
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  // Convert Sunday=0..Saturday=6 to Monday=0..Sunday=6
+  const startOffset = (firstDay.getDay() + 6) % 7;
+
+  const weekdaysShort = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
+
+  let cellsHTML = '';
+  for (let i = 0; i < startOffset; i++) {
+    cellsHTML += `<div class="cal-cell empty"></div>`;
   }
-  state.days[dayNum][key] = !state.days[dayNum][key];
-  playAudioBeep(state.days[dayNum][key] ? 900 : 400, 0.1);
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const mStr = String(viewMonth + 1).padStart(2, '0');
+    const dStr = String(day).padStart(2, '0');
+    const dateStr = `${viewYear}-${mStr}-${dStr}`;
+    const dayData = getDayData(dateStr);
+    const isToday = dateStr === todayStr;
+    const isSelected = dateStr === selectedDateStr;
+    const activeType = dayData.activity ? WORKOUT_TYPES[dayData.activity] : null;
+    const isCompleted = dayData.e && dayData.n && dayData.s;
+
+    // Show subtle recommendation hint for today if no activity chosen yet
+    let hintHTML = '';
+    if (!activeType && isToday) {
+      const rec = getRecommendationForDate(dateStr);
+      hintHTML = `<span class="cal-cell-hint" title="Recommandé : ${WORKOUT_TYPES[rec.type].label}">${WORKOUT_TYPES[rec.type].emoji}</span>`;
+    }
+
+    cellsHTML += `
+      <button
+        class="cal-cell ${isToday ? 'today' : ''} ${isSelected ? 'selected' : ''} ${isCompleted ? 'completed' : ''}"
+        onclick="window.selectCalendarDate('${dateStr}')">
+        <span class="cal-day-num">${day}</span>
+        ${activeType ? `
+          <span class="cal-activity-pill" style="background: ${activeType.bg}; color: ${activeType.color}; border-color: ${activeType.color};">
+            ${activeType.emoji}
+          </span>
+        ` : hintHTML}
+        <div class="cal-dots">
+          ${dayData.e ? '<span class="cal-dot dot-e"></span>' : ''}
+          ${dayData.n ? '<span class="cal-dot dot-n"></span>' : ''}
+          ${dayData.s ? '<span class="cal-dot dot-s"></span>' : ''}
+        </div>
+      </button>
+    `;
+  }
+
+  container.innerHTML = `
+    <div class="calendar-card">
+      <div class="calendar-header">
+        <button class="cal-nav-btn" onclick="window.changeCalendarMonth(-1)" title="Mois précédent">‹</button>
+        <div class="calendar-month-title">${MONTHS_FR[viewMonth]} ${viewYear}</div>
+        <button class="cal-nav-btn" onclick="window.changeCalendarMonth(1)" title="Mois suivant">›</button>
+      </div>
+
+      <div class="calendar-weekdays">
+        ${weekdaysShort.map(w => `<div class="cal-weekday">${w}</div>`).join('')}
+      </div>
+
+      <div class="calendar-grid">
+        ${cellsHTML}
+      </div>
+
+      <div class="calendar-legend">
+        <span><i class="cal-dot dot-e"></i> Sport (E)</span>
+        <span><i class="cal-dot dot-n"></i> Yazio (N)</span>
+        <span><i class="cal-dot dot-s"></i> Sommeil (S)</span>
+      </div>
+    </div>
+  `;
+}
+
+window.selectCalendarDate = function(dateStr) {
+  selectedDateStr = dateStr;
+  const dt = parseDateStr(dateStr);
+  viewYear = dt.getFullYear();
+  viewMonth = dt.getMonth();
+  renderSelectedDayCard();
+  renderCalendar();
+};
+
+window.shiftSelectedDate = function(delta) {
+  window.selectCalendarDate(addDays(selectedDateStr, delta));
+};
+
+window.jumpToToday = function() {
+  window.selectCalendarDate(getTodayDateStr());
+};
+
+window.changeCalendarMonth = function(delta) {
+  viewMonth += delta;
+  if (viewMonth < 0) {
+    viewMonth = 11;
+    viewYear--;
+  } else if (viewMonth > 11) {
+    viewMonth = 0;
+    viewYear++;
+  }
+  renderCalendar();
+};
+
+window.selectDayActivity = function(dateStr, activityKey) {
+  const dayData = ensureDayData(dateStr);
+  // Tap again on already selected activity clears it back to null
+  dayData.activity = dayData.activity === activityKey ? null : activityKey;
+  playAudioBeep(dayData.activity ? 780 : 420, 0.09);
   saveState();
-  renderDaysGrid();
+  renderSelectedDayCard();
+  renderCalendar();
+};
+
+// Toggle Checkbox (E, N, S)
+window.toggleCheck = function(dateStr, key) {
+  const dayData = ensureDayData(dateStr);
+  dayData[key] = !dayData[key];
+  playAudioBeep(dayData[key] ? 900 : 400, 0.1);
+  saveState();
+  renderSelectedDayCard();
+  renderCalendar();
 };
 
 // Open Day Detail Modal
-window.openDayDetail = function(dayNum) {
-  const item = DAYS_PROGRAM.find(d => d.day === dayNum);
-  if (!item) return;
-
-  const dayData = state.days[dayNum] || { e: false, n: false, s: false, notes: '' };
-  const wType = WORKOUT_TYPES[item.type];
+window.openDayDetail = function(dateStr) {
+  const dayData = getDayData(dateStr);
+  const rec = getRecommendationForDate(dateStr);
+  const effectiveType = dayData.activity || rec.type;
+  const wType = WORKOUT_TYPES[effectiveType] || WORKOUT_TYPES.repos;
   const modeObj = EQUIPMENT_MODES[state.equipmentMode];
 
   const modal = document.getElementById('day-modal');
@@ -231,7 +612,7 @@ window.openDayDetail = function(dayNum) {
 
   let detailHTML = '';
 
-  if (item.type === 'muscu') {
+  if (effectiveType === 'muscu') {
     // Calcul de la progression des séries
     let totalWorkoutSets = 0;
     let completedWorkoutSets = 0;
@@ -282,7 +663,7 @@ window.openDayDetail = function(dayNum) {
           const setKey = `${idx}_${sIdx}`;
           const isChecked = dayData.sets && dayData.sets[setKey];
           return `
-            <button class="set-check-btn ${isChecked ? 'checked' : ''}" onclick="window.toggleSetCheck(${dayNum}, ${idx}, ${sIdx})">
+            <button class="set-check-btn ${isChecked ? 'checked' : ''}" onclick="window.toggleSetCheck('${dateStr}', ${idx}, ${sIdx})">
               <span>Série ${sIdx + 1}</span> ${isChecked ? '✓' : ''}
             </button>
           `;
@@ -316,7 +697,7 @@ window.openDayDetail = function(dayNum) {
         `;
       }).join('')}
     `;
-  } else if (item.type === 'hiit') {
+  } else if (effectiveType === 'hiit') {
     detailHTML = `
       <div class="guide-card mb-16">
         <div class="guide-card-header">
@@ -336,7 +717,7 @@ window.openDayDetail = function(dayNum) {
         </button>
       </div>
     `;
-  } else if (item.type === 'corde') {
+  } else if (effectiveType === 'corde') {
     detailHTML = `
       <div class="guide-card mb-16">
         <div class="guide-card-header">
@@ -357,7 +738,7 @@ window.openDayDetail = function(dayNum) {
         </button>
       </div>
     `;
-  } else if (item.type === 'zone2') {
+  } else if (effectiveType === 'zone2') {
     detailHTML = `
       <div class="guide-card">
         <div class="guide-card-header">
@@ -379,11 +760,11 @@ window.openDayDetail = function(dayNum) {
     detailHTML = `
       <div class="guide-card">
         <div class="guide-card-header">
-          <div class="guide-icon-badge" style="background: var(--color-purple);">😴</div>
-          <div class="guide-title">${item.title}</div>
+          <div class="guide-icon-badge" style="background: var(--color-purple);">🌙</div>
+          <div class="guide-title">Pause / Jour de Repos</div>
         </div>
         <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">
-          Journée dédiée au sommeil profond, à la baisse du cortisol et à la reconstruction musculaire.
+          Journée dédiée au sommeil profond, à la baisse du cortisol et à la reconstruction musculaire. Cette pause ne casse pas votre rythme de recommandations !
         </p>
 
         <div class="list-check mb-12">
@@ -395,28 +776,47 @@ window.openDayDetail = function(dayNum) {
     `;
   }
 
+  const choiceKeys = ['muscu', 'zone2', 'hiit', 'corde', 'repos'];
+
   body.innerHTML = `
     <div class="modal-header">
       <div class="modal-title-group">
         <div style="font-size: 12px; font-weight: 800; color: ${wType.color}; text-transform: uppercase;">
-          JOUR ${dayNum < 10 ? '0' + dayNum : dayNum} • ${wType.label}
+          ${formatFrenchDateLabel(dateStr)}
         </div>
-        <h2>${item.title}</h2>
+        <h2>${dayData.activity ? `${wType.emoji} ${wType.label}` : `💡 Conseil : ${wType.label}`}</h2>
       </div>
       <button class="close-btn" onclick="window.closeModal('day-modal')">✕</button>
     </div>
 
-    <!-- Quick Checkins Bar inside Modal -->
+    <!-- 1-Tap Activity Switcher inside Modal -->
+    <div class="activity-picker-grid mb-12">
+      ${choiceKeys.map(key => {
+        const wt = WORKOUT_TYPES[key];
+        const isSelected = dayData.activity === key;
+        return `
+          <button
+            class="activity-pick-btn ${isSelected ? 'selected' : ''}"
+            style="${isSelected ? `background: ${wt.bg}; border-color: ${wt.color}; color: #fff;` : ''}"
+            onclick="window.selectDayActivityModal('${dateStr}', '${key}')">
+            <span class="act-emoji">${wt.emoji}</span>
+            <span class="act-label">${wt.shortLabel}</span>
+          </button>
+        `;
+      }).join('')}
+    </div>
+
+    <!-- Quick Checkins Bar inside Modal (E, N, S unchanged) -->
     <div class="check-buttons-row mb-16">
-      <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheckModal(${dayNum}, 'e')">
+      <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 'e')">
         <span class="letter">E</span>
         <span class="sub">Entraînement</span>
       </button>
-      <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheckModal(${dayNum}, 'n')">
+      <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 'n')">
         <span class="letter">N</span>
         <span class="sub">YAZIO Vert</span>
       </button>
-      <button class="check-btn ${dayData.s ? 's-checked' : ''}" onclick="window.toggleCheckModal(${dayNum}, 's')">
+      <button class="check-btn ${dayData.s ? 's-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 's')">
         <span class="letter">S</span>
         <span class="sub">Sommeil 8h</span>
       </button>
@@ -428,23 +828,29 @@ window.openDayDetail = function(dayNum) {
   modal.classList.add('open');
 };
 
-window.toggleCheckModal = function(dayNum, key) {
-  window.toggleCheck(dayNum, key);
-  window.openDayDetail(dayNum);
+window.selectDayActivityModal = function(dateStr, activityKey) {
+  window.selectDayActivity(dateStr, activityKey);
+  window.openDayDetail(dateStr);
 };
 
-window.toggleSetCheck = function(dayNum, exIdx, setIdx) {
-  if (!state.days[dayNum]) {
-    state.days[dayNum] = { e: false, n: false, s: false, notes: '', sets: {} };
+window.toggleCheckModal = function(dateStr, key) {
+  window.toggleCheck(dateStr, key);
+  window.openDayDetail(dateStr);
+};
+
+window.toggleSetCheck = function(dateStr, exIdx, setIdx) {
+  const dayData = ensureDayData(dateStr);
+  if (!dayData.activity) {
+    dayData.activity = 'muscu';
   }
-  if (!state.days[dayNum].sets) {
-    state.days[dayNum].sets = {};
+  if (!dayData.sets) {
+    dayData.sets = {};
   }
 
   const setKey = `${exIdx}_${setIdx}`;
-  state.days[dayNum].sets[setKey] = !state.days[dayNum].sets[setKey];
+  dayData.sets[setKey] = !dayData.sets[setKey];
 
-  playAudioBeep(state.days[dayNum].sets[setKey] ? 850 : 450, 0.08);
+  playAudioBeep(dayData.sets[setKey] ? 850 : 450, 0.08);
 
   // Check if all sets for this day are completed
   let totalSets = 0;
@@ -452,20 +858,21 @@ window.toggleSetCheck = function(dayNum, exIdx, setIdx) {
   FULL_BODY_EXERCISES.forEach((ex, i) => {
     totalSets += ex.sets;
     for (let s = 0; s < ex.sets; s++) {
-      if (state.days[dayNum].sets[`${i}_${s}`]) {
+      if (dayData.sets[`${i}_${s}`]) {
         completedSets++;
       }
     }
   });
 
   // Auto-check Entraînement (E) if all 21 sets are completed
-  if (completedSets === totalSets && !state.days[dayNum].e) {
-    state.days[dayNum].e = true;
+  if (completedSets === totalSets && !dayData.e) {
+    dayData.e = true;
   }
 
   saveState();
-  renderDaysGrid();
-  window.openDayDetail(dayNum);
+  renderSelectedDayCard();
+  renderCalendar();
+  window.openDayDetail(dateStr);
 };
 
 window.closeModal = function(modalId) {
@@ -1037,19 +1444,7 @@ window.importDataJSON = function(event) {
     try {
       const imported = JSON.parse(e.target.result);
       if (imported && imported.days) {
-        state = imported;
-
-        // Ensure full backwards compatibility for old JSON backups lacking 'sets'
-        for (let i = 1; i <= 30; i++) {
-          if (!state.days[i]) {
-            state.days[i] = { e: false, n: false, s: false, notes: '', sets: {} };
-          } else if (!state.days[i].sets) {
-            state.days[i].sets = {};
-          }
-        }
-        if (!state.equipmentMode) state.equipmentMode = 'salle';
-        if (!state.waist) state.waist = { day1: '', day15: '', day30: '' };
-
+        state = migrateStateIfNeeded(imported);
         saveState();
         initApp();
         alert('✅ Sauvegarde importée avec succès !');
@@ -1064,9 +1459,9 @@ window.importDataJSON = function(event) {
 };
 
 window.resetAllData = function() {
-  if (confirm('Voulez-vous vraiment réinitialiser toutes vos données de progression 30 Jours ?')) {
+  if (confirm('Voulez-vous vraiment réinitialiser toutes vos données ?')) {
     localStorage.removeItem(STORAGE_KEY);
-    state = { days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
+    state = { version: 2, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
     loadState();
     initApp();
   }
@@ -1096,7 +1491,8 @@ function initApp() {
   loadState();
   renderStatsOverview();
   renderEquipmentSelector();
-  renderDaysGrid();
+  renderSelectedDayCard();
+  renderCalendar();
   renderNutritionTab();
   renderSleepTab();
   renderStatsTab();

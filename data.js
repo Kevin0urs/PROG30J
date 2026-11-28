@@ -202,13 +202,15 @@ export const DAYS_PROGRAM = [
 ];
 
 // Type Labels & Theme Colors
+export const ACTIVITY_KEYS = ['muscu', 'zone2', 'hiit', 'corde'];
+
 export const WORKOUT_TYPES = {
-  muscu: { label: 'Musculation', color: '#ef233c', bg: 'rgba(239, 35, 60, 0.15)', badgeBg: '#ef233c', icon: 'dumbbell' },
-  hiit: { label: 'Fractionné', color: '#ff003c', bg: 'rgba(255, 0, 60, 0.15)', badgeBg: '#ff003c', icon: 'zap' },
-  corde: { label: 'Corde à Sauter', color: '#ff5722', bg: 'rgba(255, 87, 34, 0.15)', badgeBg: '#ff5722', icon: 'flame' },
-  zone2: { label: 'Zone 2', color: '#00b4d8', bg: 'rgba(0, 180, 216, 0.15)', badgeBg: '#00b4d8', icon: 'heart-pulse' },
-  recup: { label: 'Récup Active', color: '#8d99ae', bg: 'rgba(141, 153, 174, 0.15)', badgeBg: '#8d99ae', icon: 'footprints' },
-  repos: { label: 'Repos Total', color: '#4895ef', bg: 'rgba(72, 149, 239, 0.15)', badgeBg: '#4895ef', icon: 'moon' }
+  muscu: { label: 'Musculation', shortLabel: 'Muscu', emoji: '🏋️', color: '#ef233c', bg: 'rgba(239, 35, 60, 0.15)', badgeBg: '#ef233c', icon: 'dumbbell' },
+  zone2: { label: 'Endurance', shortLabel: 'Endur.', emoji: '🫀', color: '#00b4d8', bg: 'rgba(0, 180, 216, 0.15)', badgeBg: '#00b4d8', icon: 'heart-pulse' },
+  hiit: { label: 'HIIT / Cardio', shortLabel: 'HIIT', emoji: '⚡', color: '#ff003c', bg: 'rgba(255, 0, 60, 0.15)', badgeBg: '#ff003c', icon: 'zap' },
+  corde: { label: 'Corde à sauter', shortLabel: 'Corde', emoji: '🔥', color: '#ff5722', bg: 'rgba(255, 87, 34, 0.15)', badgeBg: '#ff5722', icon: 'flame' },
+  recup: { label: 'Récup Active', shortLabel: 'Récup', emoji: '🚶', color: '#8d99ae', bg: 'rgba(141, 153, 174, 0.15)', badgeBg: '#8d99ae', icon: 'footprints' },
+  repos: { label: 'Pause / Repos', shortLabel: 'Pause', emoji: '🌙', color: '#4895ef', bg: 'rgba(72, 149, 239, 0.15)', badgeBg: '#4895ef', icon: 'moon' }
 };
 
 // Guidelines pour la Nutrition Yazio & Fitmass
