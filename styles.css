@@ -1307,6 +1307,131 @@ body {
   gap: 5px;
 }
 
+/* Firebase Collaborative Sync UI */
+.sync-status-badge {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--bg-glass-border);
+  color: var(--text-main);
+  height: 40px;
+  padding: 0 12px;
+  border-radius: var(--border-radius-md);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.sync-status-badge:hover, .sync-status-badge:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.sync-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.sync-dot-online { background: var(--color-green); box-shadow: 0 0 8px var(--color-green-glow); }
+.sync-dot-syncing { background: var(--color-yellow); box-shadow: 0 0 8px rgba(245, 158, 11, 0.5); }
+.sync-dot-signed-out { background: #cbd5e1; }
+.sync-dot-offline { background: var(--text-muted); }
+.sync-dot-error { background: var(--accent-red); box-shadow: 0 0 8px var(--accent-red-glow); }
+
+.google-signin-btn {
+  width: 100%;
+  min-height: 46px;
+  background: #ffffff;
+  color: #1f2937;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: var(--border-radius-md);
+  font-size: 14px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
+}
+
+.google-signin-btn:active {
+  transform: scale(0.98);
+}
+
+.google-user-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--bg-glass-border);
+  border-radius: var(--border-radius-md);
+  padding: 10px;
+  margin-bottom: 12px;
+}
+
+.google-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.google-avatar-fallback {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--color-blue);
+  color: #fff;
+  font-weight: 800;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.firebase-sync-card {
+  border-color: rgba(0, 180, 216, 0.35);
+  background: linear-gradient(135deg, rgba(22, 26, 34, 0.95), rgba(0, 180, 216, 0.08));
+}
+
+.sync-status-panel {
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid var(--bg-glass-border);
+  border-radius: var(--border-radius-md);
+  padding: 10px 12px;
+  margin-bottom: 12px;
+}
+
+.sync-form-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+@media (min-width: 480px) {
+  .sync-form-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.sync-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
 /* Helper Utilities */
 .text-center { text-align: center; }
 .mb-12 { margin-bottom: 12px; }

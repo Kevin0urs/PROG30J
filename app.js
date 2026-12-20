@@ -17,7 +17,24 @@ import {
   SLEEP_GUIDELINES
 } from './data.js';
 
+import {
+  startRealtimeSync,
+  reconnectRoom,
+  signInWithGoogle,
+  signOutGoogle,
+  isAuthenticated,
+  pushStateToFirebase,
+  pullStateFromFirebase,
+  getRoomId,
+  setRoomId,
+  getUserName,
+  setUserName,
+  getSyncStatus,
+  getShareInviteUrl
+} from './firebase-sync.js';
+
 const STORAGE_KEY = 'FITMASS_30_PROGRESS_V1';
+let firebasePushTimeout = null;
 
 // Initial Application State (v2: calendar dates 'YYYY-MM-DD')
 let state = {
@@ -229,10 +246,111 @@ function loadState() {
   }
 }
 
-// Save state to localStorage
-function saveState() {
+// Save state to localStorage (always) + debounced sync to Firebase (only if signed in with Google)
+function saveState(options = {}) {
+  const { skipRemotePush = false } = options;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   renderStatsOverview();
+
+  if (!skipRemotePush && isAuthenticated()) {
+    if (firebasePushTimeout) clearTimeout(firebasePushTimeout);
+    firebasePushTimeout = setTimeout(() => {
+      pushStateToFirebase(state);
+    }, 350);
+  }
+}
+
+function renderSyncStatusBadge(info = getSyncStatus()) {
+  const badge = document.getElementById('sync-status-badge');
+  if (badge) {
+    let dotClass = 'sync-dot-offline';
+    let label = 'Local';
+    if (info.status === 'connected') {
+      dotClass = 'sync-dot-online';
+      label = 'Sync';
+    } else if (info.status === 'syncing') {
+      dotClass = 'sync-dot-syncing';
+      label = 'Sync...';
+    } else if (info.status === 'signed_out') {
+      dotClass = 'sync-dot-signed-out';
+      label = 'Connexion';
+    } else if (info.status === 'error') {
+      dotClass = 'sync-dot-error';
+      label = 'Erreur';
+    }
+    badge.innerHTML = `<span class="sync-dot ${dotClass}"></span><span>${label}</span>`;
+    badge.title = info.lastErrorMessage || (info.isAuthenticated ? `Connecté : ${info.user?.email || ''} • Salon : ${info.roomId}` : 'Non connecté (cliquez pour vous connecter avec Google)');
+  }
+
+  // Also update live status text inside stats tab if visible
+  const statusEl = document.getElementById('firebase-status-text');
+  if (statusEl) {
+    const map = {
+      connected: '🟢 Connecté en temps réel (Google)',
+      syncing: '🟡 Synchronisation en cours...',
+      signed_out: '⚪ Non connecté (sauvegarde locale active)',
+      offline: '🟠 Hors ligne (sauvegarde locale active)',
+      error: `🔴 ${info.lastErrorMessage || 'Erreur Firebase'}`
+    };
+    statusEl.textContent = map[info.status] || '🟠 Mode local';
+  }
+  const metaEl = document.getElementById('firebase-last-sync-meta');
+  if (metaEl) {
+    if (info.lastSyncInfo && info.lastSyncInfo.updatedAt) {
+      const d = new Date(info.lastSyncInfo.updatedAt);
+      const when = isNaN(d.getTime()) ? info.lastSyncInfo.updatedAt : d.toLocaleString('fr-FR');
+      metaEl.textContent = `Dernière synchro : ${when} par ${info.lastSyncInfo.updatedBy || 'Anonyme'}`;
+    } else if (!info.isAuthenticated) {
+      metaEl.textContent = 'Connectez-vous avec Google pour activer la synchronisation.';
+    }
+  }
+}
+
+function applyRemoteData(remote) {
+  if (!remote || typeof remote !== 'object') return;
+  const remoteDays = {};
+  if (remote.days && typeof remote.days === 'object') {
+    Object.keys(remote.days).forEach((k) => {
+      if (isIsoDateKey(k) && remote.days[k]) {
+        const d = remote.days[k];
+        remoteDays[k] = {
+          activity: d.activity ?? null,
+          e: !!d.e,
+          n: !!d.n,
+          s: !!d.s,
+          notes: d.notes || '',
+          sets: d.sets || {}
+        };
+      }
+    });
+  }
+
+  state.days = remoteDays;
+  state.waist = remote.waist || state.waist || { day1: '', day15: '', day30: '' };
+  state.version = 2;
+
+  saveState({ skipRemotePush: true });
+  renderSelectedDayCard();
+  renderCalendar();
+  renderStatsTab();
+
+  // If day detail modal is currently open, keep it fresh
+  const modal = document.getElementById('day-modal');
+  if (modal && modal.classList.contains('open')) {
+    window.openDayDetail(selectedDateStr);
+  }
+}
+
+function connectFirebaseSync() {
+  startRealtimeSync(
+    () => state,
+    (remote) => applyRemoteData(remote),
+    (statusInfo) => renderSyncStatusBadge(statusInfo),
+    (authInfo) => {
+      renderSyncStatusBadge(authInfo);
+      renderStatsTab();
+    }
+  );
 }
 
 // Global Stats Calculation (Rolling last 30 days up to today)
@@ -1378,7 +1496,82 @@ function renderStatsTab() {
   const container = document.getElementById('stats-tab-content');
   if (!container) return;
 
+  const syncInfo = getSyncStatus();
+  const statusMap = {
+    connected: '🟢 Connecté en temps réel (Google)',
+    syncing: '🟡 Synchronisation en cours...',
+    signed_out: '⚪ Non connecté (sauvegarde locale active)',
+    offline: '🟠 Hors ligne (sauvegarde locale active)',
+    error: `🔴 ${syncInfo.lastErrorMessage || 'Erreur Firebase'}`
+  };
+  let lastSyncText = syncInfo.isAuthenticated
+    ? 'En attente de synchronisation...'
+    : 'Connectez-vous avec Google pour activer la synchronisation.';
+  if (syncInfo.lastSyncInfo && syncInfo.lastSyncInfo.updatedAt) {
+    const d = new Date(syncInfo.lastSyncInfo.updatedAt);
+    const when = isNaN(d.getTime()) ? syncInfo.lastSyncInfo.updatedAt : d.toLocaleString('fr-FR');
+    lastSyncText = `Dernière synchro : ${when} par ${syncInfo.lastSyncInfo.updatedBy || 'Anonyme'}`;
+  }
+
+  const user = syncInfo.user;
+  const authSectionHTML = !syncInfo.isAuthenticated ? `
+    <div style="margin-bottom: 12px;">
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 10px;">
+        L'accès à la base de données partagée est réservé aux comptes Google autorisés. Uniquement vos informations de base (nom, e-mail) sont demandées.
+      </p>
+      <button class="google-signin-btn" onclick="window.signInGoogleHandler()">
+        <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>
+        <span>Se connecter avec Google</span>
+      </button>
+    </div>
+  ` : `
+    <div class="google-user-row">
+      <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+        ${user && user.photoURL ? `<img class="google-avatar" src="${user.photoURL}" alt="" referrerpolicy="no-referrer">` : `<div class="google-avatar-fallback">${(user?.displayName || user?.email || 'G').charAt(0).toUpperCase()}</div>`}
+        <div style="min-width: 0;">
+          <div style="font-size: 13px; font-weight: 700; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${user?.displayName || 'Compte Google'}</div>
+          <div style="font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${user?.email || ''}</div>
+        </div>
+      </div>
+      <button class="btn-secondary" style="padding: 8px 12px; font-size: 12px; flex-shrink: 0;" onclick="window.signOutGoogleHandler()">Déconnexion</button>
+    </div>
+
+    <div class="sync-form-grid">
+      <div>
+        <label class="sync-label" for="sync-user-name">Pseudo affiché (optionnel)</label>
+        <input type="text" class="form-input" id="sync-user-name" placeholder="${user?.displayName || 'Ex: Kevin'}" value="${syncInfo.userName || ''}">
+      </div>
+      <div>
+        <label class="sync-label" for="sync-room-id">Code du salon partagé</label>
+        <input type="text" class="form-input" id="sync-room-id" placeholder="Ex: equipe-fitmass" value="${syncInfo.roomId || ''}">
+      </div>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px;">
+      <button class="btn-primary" style="flex: 1; justify-content: center;" onclick="window.saveFirebaseSettings()">
+        Enregistrer / Rejoindre
+      </button>
+      <button class="btn-secondary" style="flex: 1; justify-content: center;" onclick="window.copyInviteLink()">
+        🔗 Copier lien d'invite
+      </button>
+    </div>
+
+    <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px;">
+      <button class="btn-secondary" style="flex: 1;" onclick="window.forcePushFirebase()">⬆️ Envoyer vers Cloud</button>
+      <button class="btn-secondary" style="flex: 1;" onclick="window.forcePullFirebase()">⬇️ Recharger du Cloud</button>
+    </div>
+  `;
+
   container.innerHTML = `
+    <div class="measurement-box firebase-sync-card">
+      <h3>☁️ Collaboration & Synchronisation Firebase</h3>
+      <div class="sync-status-panel">
+        <div id="firebase-status-text" style="font-size: 13px; font-weight: 700;">${statusMap[syncInfo.status] || '🟠 Mode local'}</div>
+        <div id="firebase-last-sync-meta" style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">${lastSyncText}</div>
+      </div>
+      ${authSectionHTML}
+    </div>
+
     <div class="measurement-box">
       <h3>📏 Suivi du Tour de Taille (Mètre Ruban)</h3>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
@@ -1397,9 +1590,9 @@ function renderStatsTab() {
     </div>
 
     <div class="measurement-box">
-      <h3>💾 Sauvegarde & Exportation des Données</h3>
+      <h3>💾 Sauvegarde Locale de Secours & Export</h3>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
-        Vos données sont conservées localement dans votre navigateur. Vous pouvez exporter votre fichier de sauvegarde JSON pour le transférer vers un autre téléphone.
+        Vos données sont toujours enregistrées localement dans ce navigateur en plus de Firebase. Vous pouvez aussi exporter ou importer un fichier JSON.
       </p>
 
       <div style="display: flex; gap: 10px; flex-wrap: wrap;">
@@ -1414,6 +1607,70 @@ function renderStatsTab() {
     </div>
   `;
 }
+
+window.signInGoogleHandler = async function() {
+  const res = await signInWithGoogle();
+  if (!res.ok && !res.cancelled && res.error) {
+    alert(`❌ ${res.error}`);
+  }
+};
+
+window.signOutGoogleHandler = async function() {
+  await signOutGoogle();
+  renderStatsTab();
+  alert('ℹ️ Déconnecté. Vos données restent enregistrées localement sur cet appareil.');
+};
+
+window.saveFirebaseSettings = function() {
+  const nameInput = document.getElementById('sync-user-name');
+  const roomInput = document.getElementById('sync-room-id');
+  const newName = setUserName(nameInput ? nameInput.value : '');
+  const newRoom = setRoomId(roomInput ? roomInput.value : '');
+
+  if (nameInput) nameInput.value = newName;
+  if (roomInput) roomInput.value = newRoom;
+
+  reconnectRoom();
+  alert(`✅ Salon partagé mis à jour : "${newRoom}"${newName ? ` (${newName})` : ''}.`);
+};
+
+window.copyInviteLink = async function() {
+  const inviteUrl = getShareInviteUrl();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(inviteUrl);
+      alert(`🔗 Lien d'invitation copié !\n${inviteUrl}`);
+    } else {
+      prompt('Copiez ce lien pour inviter un utilisateur :', inviteUrl);
+    }
+  } catch (e) {
+    prompt('Copiez ce lien pour inviter un utilisateur :', inviteUrl);
+  }
+};
+
+window.forcePushFirebase = async function() {
+  const ok = await pushStateToFirebase(state);
+  if (ok) {
+    alert('✅ Données locales envoyées vers Firebase !');
+  } else {
+    alert('⚠️ Impossible d\'envoyer vers Firebase (sauvegarde locale conservée).');
+  }
+};
+
+window.forcePullFirebase = async function() {
+  const remote = await pullStateFromFirebase();
+  if (remote) {
+    applyRemoteData(remote);
+    alert('✅ Données rechargées depuis Firebase !');
+  } else {
+    alert('ℹ️ Aucune donnée trouvée sur Firebase pour ce salon (sauvegarde locale conservée).');
+  }
+};
+
+window.openSyncTab = function() {
+  const statsNavBtn = document.querySelector('.nav-item[data-tab="stats"]');
+  if (statsNavBtn) statsNavBtn.click();
+};
 
 window.saveWaistMeasurements = function() {
   const d1 = document.getElementById('waist-day1').value;
@@ -1468,7 +1725,11 @@ window.resetAllData = function() {
 };
 
 // Navigation Tab Switching Logic
+let navigationInitialized = false;
 function setupNavigation() {
+  if (navigationInitialized) return;
+  navigationInitialized = true;
+
   const navButtons = document.querySelectorAll('.nav-item');
   const tabContents = document.querySelectorAll('.tab-content');
 
@@ -1496,7 +1757,9 @@ function initApp() {
   renderNutritionTab();
   renderSleepTab();
   renderStatsTab();
+  renderSyncStatusBadge();
   setupNavigation();
+  connectFirebaseSync();
 }
 
 // Initialize on DOM ready

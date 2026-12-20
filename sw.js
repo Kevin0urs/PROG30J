@@ -1,10 +1,11 @@
-const CACHE_NAME = 'fitmass-30-v7';
+const CACHE_NAME = 'fitmass-30-v9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=7',
+  './styles.css?v=9',
   './data.js',
-  './app.js?v=7',
+  './firebase-sync.js',
+  './app.js?v=9',
   './manifest.json'
 ];
 
@@ -35,6 +36,12 @@ self.addEventListener('activate', (event) => {
 // Network-First for JS and CSS files to guarantee instant updates on deploy
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+
+  // Never cache external Firebase / CDN requests
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
   if (url.pathname.endsWith('.js') || url.pathname.endsWith('.css') || url.pathname.endsWith('index.html') || url.search.includes('v=')) {
     event.respondWith(
       fetch(event.request)
