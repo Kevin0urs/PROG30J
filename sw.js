@@ -1,11 +1,11 @@
-const CACHE_NAME = 'fitmass-30-v9';
+const CACHE_NAME = 'fitmass-30-v11';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css?v=9',
+  './styles.css?v=11',
   './data.js',
   './firebase-sync.js',
-  './app.js?v=9',
+  './app.js?v=11',
   './manifest.json'
 ];
 

@@ -36,12 +36,13 @@ import {
 const STORAGE_KEY = 'FITMASS_30_PROGRESS_V1';
 let firebasePushTimeout = null;
 
-// Initial Application State (v2: calendar dates 'YYYY-MM-DD')
+// Initial Application State (v3: calendar dates 'YYYY-MM-DD' + temporal measurements)
 let state = {
-  version: 2,
+  version: 3,
   days: {}, // { '2026-11-28': { activity: 'muscu'|'zone2'|'hiit'|'corde'|'repos'|null, e: false, n: false, s: false, notes: '', sets: {} } }
   equipmentMode: 'salle',
-  waist: { day1: '', day15: '', day30: '' }
+  waist: { day1: '', day15: '', day30: '' },
+  measurements: [] // [{ date: 'YYYY-MM-DD', weight: '', waist: '', chest: '', arms: '', thighs: '', hips: '' }]
 };
 
 // ==========================================================================
@@ -219,12 +220,36 @@ function migrateStateIfNeeded(rawState) {
     });
   }
 
+  const normalizedMeasurements = normalizeMeasurements(rawState.measurements);
+
   return {
-    version: 2,
+    version: 3,
     days: migratedDays,
     equipmentMode: rawState.equipmentMode || 'salle',
-    waist: rawState.waist || { day1: '', day15: '', day30: '' }
+    waist: rawState.waist || { day1: '', day15: '', day30: '' },
+    measurements: normalizedMeasurements
   };
+}
+
+function normalizeMeasurements(raw) {
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (raw && typeof raw === 'object') {
+    list = Object.values(raw);
+  }
+  return list
+    .filter(item => item && isIsoDateKey(item.date))
+    .map(item => ({
+      date: item.date,
+      weight: item.weight ?? '',
+      waist: item.waist ?? '',
+      chest: item.chest ?? '',
+      arms: item.arms ?? '',
+      thighs: item.thighs ?? '',
+      hips: item.hips ?? ''
+    }))
+    .sort((a, b) => a.date.localeCompare(b.date));
 }
 
 // Load state from localStorage
@@ -233,7 +258,7 @@ function loadState() {
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
-      const needsSave = parsed.version !== 2;
+      const needsSave = parsed.version !== 3;
       state = migrateStateIfNeeded(parsed);
       if (needsSave) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -242,7 +267,7 @@ function loadState() {
       console.error('Error reading localStorage', e);
     }
   } else {
-    state = { version: 2, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
+    state = { version: 3, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' }, measurements: [] };
   }
 }
 
@@ -327,7 +352,8 @@ function applyRemoteData(remote) {
 
   state.days = remoteDays;
   state.waist = remote.waist || state.waist || { day1: '', day15: '', day30: '' };
-  state.version = 2;
+  state.measurements = normalizeMeasurements(remote.measurements ?? state.measurements);
+  state.version = 3;
 
   saveState({ skipRemotePush: true });
   renderSelectedDayCard();
@@ -353,39 +379,80 @@ function connectFirebaseSync() {
   );
 }
 
-// Global Stats Calculation (Rolling last 30 days up to today)
-function calculateStats() {
-  const todayStr = getTodayDateStr();
-  let eCount = 0, nCount = 0, sCount = 0, perfectDays = 0;
-  for (let offset = 29; offset >= 0; offset--) {
-    const dateStr = addDays(todayStr, -offset);
-    const d = getDayData(dateStr);
-    if (d.e) eCount++;
-    if (d.n) nCount++;
-    if (d.s) sCount++;
-    if (d.e && d.n && d.s) perfectDays++;
+// Check if a real sport activity was performed on EACH of the 3 days strictly before dateStr (J-3, J-2, J-1)
+function hasRecentWorkoutInLast3Days(dateStr) {
+  for (let offset = 1; offset <= 3; offset++) {
+    const prevDate = addDays(dateStr, -offset);
+    const d = getDayData(prevDate);
+    const hasSport = ACTIVITY_KEYS.includes(d.activity) || (d.e && d.activity !== 'repos');
+    if (!hasSport) {
+      return false;
+    }
   }
-  return { eCount, nCount, sCount, perfectDays, totalDays: 30 };
+  return true;
 }
 
-// Render Overview Header Stats
+// Sport point rule:
+// - If day is marked as Pause / Repos ('repos'), it counts ONLY if J-3, J-2 and J-1 ALL had a sport activity.
+// - Otherwise, it counts when E is checked.
+function doesDayCountForSport(dateStr) {
+  const d = getDayData(dateStr);
+  if (d.activity === 'repos') {
+    return hasRecentWorkoutInLast3Days(dateStr);
+  }
+  return !!d.e;
+}
+
+// Monthly Stats Calculation (tied to currently displayed calendar month)
+function calculateStats() {
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const mStr = String(viewMonth + 1).padStart(2, '0');
+  let eCount = 0, nCount = 0, sCount = 0, perfectDays = 0;
+
+  for (let day = 1; day <= daysInMonth; day++) {
+    const dStr = String(day).padStart(2, '0');
+    const dateStr = `${viewYear}-${mStr}-${dStr}`;
+    const d = getDayData(dateStr);
+    const sportOk = doesDayCountForSport(dateStr);
+    if (sportOk) eCount++;
+    if (d.n) nCount++;
+    if (d.s) sCount++;
+    if (sportOk && d.n && d.s) perfectDays++;
+  }
+  return {
+    eCount,
+    nCount,
+    sCount,
+    perfectDays,
+    totalDays: daysInMonth,
+    monthLabel: `${MONTHS_FR[viewMonth]} ${viewYear}`
+  };
+}
+
+// Render Overview Header Stats (for viewed month)
 function renderStatsOverview() {
-  const { eCount, nCount, sCount, perfectDays } = calculateStats();
+  const { eCount, nCount, sCount, perfectDays, totalDays, monthLabel } = calculateStats();
   const elE = document.getElementById('stat-e');
   const elN = document.getElementById('stat-n');
   const elS = document.getElementById('stat-s');
   const elTotal = document.getElementById('stat-total');
   const elBar = document.getElementById('overall-progress-bar');
+  const elMonthLabel = document.getElementById('stats-month-label');
+  const elMonthPct = document.getElementById('stats-month-pct');
 
-  if (elE) elE.textContent = `${eCount}/30`;
-  if (elN) elN.textContent = `${nCount}/30`;
-  if (elS) elS.textContent = `${sCount}/30`;
-  if (elTotal) elTotal.textContent = `${perfectDays}/30`;
+  const totalChecks = eCount + nCount + sCount;
+  const maxChecks = totalDays * 3;
+  const pct = maxChecks > 0 ? Math.round((totalChecks / maxChecks) * 100) : 0;
+
+  if (elMonthLabel) elMonthLabel.textContent = `📊 Bilan : ${monthLabel}`;
+  if (elMonthPct) elMonthPct.textContent = `${pct}%`;
+
+  if (elE) elE.textContent = `${eCount}/${totalDays}`;
+  if (elN) elN.textContent = `${nCount}/${totalDays}`;
+  if (elS) elS.textContent = `${sCount}/${totalDays}`;
+  if (elTotal) elTotal.textContent = `${perfectDays}/${totalDays}`;
 
   if (elBar) {
-    const totalChecks = eCount + nCount + sCount;
-    const maxChecks = 30 * 3;
-    const pct = Math.round((totalChecks / maxChecks) * 100);
     elBar.style.width = `${pct}%`;
   }
 }
@@ -566,6 +633,16 @@ function renderSelectedDayCard() {
           <span>▶ Ouvrir la séance : ${activeType.label}</span>
         </button>
       ` : `
+        ${dayData.activity === 'repos' ? (() => {
+          const earned = hasRecentWorkoutInLast3Days(selectedDateStr);
+          return `
+            <div class="pause-rule-banner ${earned ? 'earned' : 'not-earned'}">
+              ${earned
+                ? '✅ Pause active : compte comme 1 point Sport (séance réalisée à J-3, J-2 et J-1).'
+                : 'ℹ️ Pause non comptée en point Sport (il faut une séance à J-3, J-2 et J-1).'}
+            </div>
+          `;
+        })() : ''}
         <button class="day-open-btn" style="margin-top: 10px;" onclick="window.openDayDetail('${selectedDateStr}')">
           <span>${dayData.activity === 'repos' ? '🌙 Détails du jour de pause' : '📋 Voir les détails du jour'}</span> →
         </button>
@@ -573,9 +650,9 @@ function renderSelectedDayCard() {
 
       <!-- Daily E / N / S Tracking (Unchanged) -->
       <div class="check-buttons-row mt-12">
-        <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 'e')">
+        <button class="check-btn ${doesDayCountForSport(selectedDateStr) ? 'e-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 'e')">
           <span class="letter">E</span>
-          <span class="sub">Entraînement</span>
+          <span class="sub">${dayData.activity === 'repos' ? (hasRecentWorkoutInLast3Days(selectedDateStr) ? 'Pause ✓' : 'Pause (0pt)') : 'Entraînement'}</span>
         </button>
         <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheck('${selectedDateStr}', 'n')" title="Valider si YAZIO indique une journée verte (déficit calorique)">
           <span class="letter">N</span>
@@ -615,7 +692,8 @@ function renderCalendar() {
     const isToday = dateStr === todayStr;
     const isSelected = dateStr === selectedDateStr;
     const activeType = dayData.activity ? WORKOUT_TYPES[dayData.activity] : null;
-    const isCompleted = dayData.e && dayData.n && dayData.s;
+    const sportOk = doesDayCountForSport(dateStr);
+    const isCompleted = sportOk && dayData.n && dayData.s;
 
     // Show subtle recommendation hint for today if no activity chosen yet
     let hintHTML = '';
@@ -635,7 +713,7 @@ function renderCalendar() {
           </span>
         ` : hintHTML}
         <div class="cal-dots">
-          ${dayData.e ? '<span class="cal-dot dot-e"></span>' : ''}
+          ${sportOk ? '<span class="cal-dot dot-e"></span>' : ''}
           ${dayData.n ? '<span class="cal-dot dot-n"></span>' : ''}
           ${dayData.s ? '<span class="cal-dot dot-s"></span>' : ''}
         </div>
@@ -673,6 +751,7 @@ window.selectCalendarDate = function(dateStr) {
   const dt = parseDateStr(dateStr);
   viewYear = dt.getFullYear();
   viewMonth = dt.getMonth();
+  renderStatsOverview();
   renderSelectedDayCard();
   renderCalendar();
 };
@@ -694,6 +773,7 @@ window.changeCalendarMonth = function(delta) {
     viewMonth = 0;
     viewYear++;
   }
+  renderStatsOverview();
   renderCalendar();
 };
 
@@ -926,9 +1006,9 @@ window.openDayDetail = function(dateStr) {
 
     <!-- Quick Checkins Bar inside Modal (E, N, S unchanged) -->
     <div class="check-buttons-row mb-16">
-      <button class="check-btn ${dayData.e ? 'e-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 'e')">
+      <button class="check-btn ${doesDayCountForSport(dateStr) ? 'e-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 'e')">
         <span class="letter">E</span>
-        <span class="sub">Entraînement</span>
+        <span class="sub">${dayData.activity === 'repos' ? (hasRecentWorkoutInLast3Days(dateStr) ? 'Pause ✓' : 'Pause (0pt)') : 'Entraînement'}</span>
       </button>
       <button class="check-btn ${dayData.n ? 'n-checked' : ''}" onclick="window.toggleCheckModal('${dateStr}', 'n')">
         <span class="letter">N</span>
@@ -1573,21 +1653,61 @@ function renderStatsTab() {
     </div>
 
     <div class="measurement-box">
-      <h3>📏 Suivi du Tour de Taille (Mètre Ruban)</h3>
+      <h3>📏 Ajouter des Mensurations</h3>
       <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 12px;">
-        Le mètre ruban est votre meilleur juge de paix contre la graisse viscérale.
+        Saisissez une ou plusieurs mesures pour une date donnée : un nouveau point s'ajoute automatiquement sur chaque courbe correspondante.
       </p>
 
-      <div class="input-group">
-        <input type="number" class="form-input" id="waist-day1" placeholder="Jour 1 (cm)" value="${state.waist.day1 || ''}">
-        <input type="number" class="form-input" id="waist-day15" placeholder="Jour 15 (cm)" value="${state.waist.day15 || ''}">
-        <input type="number" class="form-input" id="waist-day30" placeholder="Jour 30 (cm)" value="${state.waist.day30 || ''}">
+      <div class="meas-form-date-row">
+        <label class="sync-label" for="meas-date">Date de mesure</label>
+        <input type="date" class="form-input" id="meas-date" value="${getTodayDateStr()}">
       </div>
 
-      <button class="btn-primary mt-12" style="width: 100%; justify-content: center;" onclick="window.saveWaistMeasurements()">
-        Enregistrer les mesures
+      <div class="meas-form-grid">
+        ${MEASUREMENT_METRICS.map(m => `
+          <div>
+            <label class="sync-label" for="meas-${m.key}">${m.emoji} ${m.label} (${m.unit})</label>
+            <input type="number" step="0.1" class="form-input" id="meas-${m.key}" placeholder="Ex: ${m.placeholder}">
+          </div>
+        `).join('')}
+      </div>
+
+      <button class="btn-primary mt-12" style="width: 100%; justify-content: center;" onclick="window.saveMeasurementEntry()">
+        ➕ Enregistrer le point de mesure
       </button>
     </div>
+
+    <div class="measurement-box">
+      <h3>📈 Courbes de Suivi des Mensurations</h3>
+      <div class="meas-charts-grid">
+        ${MEASUREMENT_METRICS.map(m => renderMeasurementChartCard(m)).join('')}
+      </div>
+    </div>
+
+    ${(state.measurements && state.measurements.length > 0) ? `
+      <div class="measurement-box">
+        <h3>🗂️ Historique des Mesures (${state.measurements.length})</h3>
+        <div class="meas-history-list">
+          ${[...state.measurements].sort((a, b) => b.date.localeCompare(a.date)).map(entry => {
+            const parts = MEASUREMENT_METRICS
+              .filter(m => entry[m.key] !== '' && entry[m.key] !== null && entry[m.key] !== undefined)
+              .map(m => `<span class="meas-history-chip" style="border-color: ${m.color};">${m.emoji} ${entry[m.key]} ${m.unit}</span>`)
+              .join('');
+            const dt = parseDateStr(entry.date);
+            const dateLabel = `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}/${dt.getFullYear()}`;
+            return `
+              <div class="meas-history-row">
+                <div style="flex: 1; min-width: 0;">
+                  <div class="meas-history-date">${dateLabel}</div>
+                  <div class="meas-history-chips">${parts}</div>
+                </div>
+                <button class="meas-delete-btn" onclick="window.deleteMeasurementEntry('${entry.date}')" title="Supprimer">🗑️</button>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : ''}
 
     <div class="measurement-box">
       <h3>💾 Sauvegarde Locale de Secours & Export</h3>
@@ -1672,10 +1792,191 @@ window.openSyncTab = function() {
   if (statsNavBtn) statsNavBtn.click();
 };
 
+const MEASUREMENT_METRICS = [
+  { key: 'weight', label: 'Poids', unit: 'kg', emoji: '⚖️', color: '#00b4d8', placeholder: '78.5' },
+  { key: 'waist', label: 'Tour de taille', unit: 'cm', emoji: '📏', color: '#ef233c', placeholder: '86' },
+  { key: 'chest', label: 'Tour de poitrine', unit: 'cm', emoji: '🫁', color: '#10b981', placeholder: '100' },
+  { key: 'arms', label: 'Tour de bras', unit: 'cm', emoji: '💪', color: '#f59e0b', placeholder: '35' },
+  { key: 'thighs', label: 'Tour de cuisses', unit: 'cm', emoji: '🦵', color: '#8b5cf6', placeholder: '58' },
+  { key: 'hips', label: 'Tour de hanches', unit: 'cm', emoji: '📐', color: '#ec4899', placeholder: '96' }
+];
+
+function renderMeasurementChartCard(metric) {
+  const points = (state.measurements || [])
+    .filter(e => e[metric.key] !== '' && e[metric.key] !== null && e[metric.key] !== undefined && !isNaN(Number(e[metric.key])))
+    .map(e => ({ date: e.date, value: Number(e[metric.key]) }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (points.length === 0) {
+    return `
+      <div class="meas-chart-card">
+        <div class="meas-chart-header">
+          <span class="meas-chart-title">${metric.emoji} ${metric.label}</span>
+          <span class="meas-chart-empty-badge">Aucune donnée</span>
+        </div>
+        <div class="meas-chart-empty">Ajoutez une première mesure pour tracer la courbe.</div>
+      </div>
+    `;
+  }
+
+  const latest = points[points.length - 1];
+  const first = points[0];
+  const delta = latest.value - first.value;
+  const deltaStr = points.length >= 2
+    ? `${delta > 0 ? '+' : ''}${delta.toFixed(1)} ${metric.unit}`
+    : '';
+
+  const width = 320;
+  const height = 140;
+  const padL = 36;
+  const padR = 16;
+  const padT = 18;
+  const padB = 28;
+  const plotW = width - padL - padR;
+  const plotH = height - padT - padB;
+
+  const vals = points.map(p => p.value);
+  let minV = Math.min(...vals);
+  let maxV = Math.max(...vals);
+  if (minV === maxV) {
+    minV -= 1;
+    maxV += 1;
+  } else {
+    const pad = (maxV - minV) * 0.15;
+    minV -= pad;
+    maxV += pad;
+  }
+
+  const minTs = parseDateStr(points[0].date).getTime();
+  const maxTs = parseDateStr(points[points.length - 1].date).getTime();
+  const tsSpan = maxTs - minTs;
+
+  const coords = points.map((p, i) => {
+    const x = points.length === 1
+      ? padL + plotW / 2
+      : (tsSpan > 0
+        ? padL + ((parseDateStr(p.date).getTime() - minTs) / tsSpan) * plotW
+        : padL + (i / (points.length - 1)) * plotW);
+    const y = padT + (1 - (p.value - minV) / (maxV - minV)) * plotH;
+    return { x, y, ...p };
+  });
+
+  const linePath = coords.map((c, i) => `${i === 0 ? 'M' : 'L'} ${c.x.toFixed(1)} ${c.y.toFixed(1)}`).join(' ');
+  const areaPath = coords.length >= 2
+    ? `${linePath} L ${coords[coords.length - 1].x.toFixed(1)} ${(padT + plotH).toFixed(1)} L ${coords[0].x.toFixed(1)} ${(padT + plotH).toFixed(1)} Z`
+    : '';
+
+  const formatShortDate = (dStr) => {
+    const dt = parseDateStr(dStr);
+    return `${String(dt.getDate()).padStart(2, '0')}/${String(dt.getMonth() + 1).padStart(2, '0')}`;
+  };
+
+  return `
+    <div class="meas-chart-card">
+      <div class="meas-chart-header">
+        <span class="meas-chart-title">${metric.emoji} ${metric.label}</span>
+        <div class="meas-chart-stats">
+          <strong style="color: ${metric.color};">${latest.value.toFixed(1)} ${metric.unit}</strong>
+          ${deltaStr ? `<span class="meas-delta-badge">${deltaStr}</span>` : ''}
+        </div>
+      </div>
+
+      <svg class="meas-chart-svg" viewBox="0 0 ${width} ${height}" preserveAspectRatio="xMidYMid meet">
+        <defs>
+          <linearGradient id="grad-${metric.key}" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${metric.color}" stop-opacity="0.32" />
+            <stop offset="100%" stop-color="${metric.color}" stop-opacity="0.02" />
+          </linearGradient>
+        </defs>
+
+        <!-- Horizontal grid lines -->
+        <line x1="${padL}" y1="${padT}" x2="${width - padR}" y2="${padT}" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3,3" />
+        <line x1="${padL}" y1="${padT + plotH / 2}" x2="${width - padR}" y2="${padT + plotH / 2}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3,3" />
+        <line x1="${padL}" y1="${padT + plotH}" x2="${width - padR}" y2="${padT + plotH}" stroke="rgba(255,255,255,0.12)" />
+
+        <!-- Y-axis labels -->
+        <text x="${padL - 5}" y="${padT + 4}" text-anchor="end" font-size="9" fill="#94a3b8">${maxV.toFixed(1)}</text>
+        <text x="${padL - 5}" y="${padT + plotH + 3}" text-anchor="end" font-size="9" fill="#94a3b8">${minV.toFixed(1)}</text>
+
+        <!-- Area fill & Line -->
+        ${areaPath ? `<path d="${areaPath}" fill="url(#grad-${metric.key})" />` : ''}
+        ${coords.length >= 2 ? `<path d="${linePath}" fill="none" stroke="${metric.color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />` : ''}
+
+        <!-- Points & value tooltips -->
+        ${coords.map((c, idx) => `
+          <circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="#0d0f12" stroke="${metric.color}" stroke-width="2.2" />
+          ${(coords.length <= 7 || idx === 0 || idx === coords.length - 1) ? `
+            <text x="${c.x.toFixed(1)}" y="${Math.max(11, c.y - 7).toFixed(1)}" text-anchor="middle" font-size="9" font-weight="700" fill="#f8fafc">${c.value}</text>
+          ` : ''}
+        `).join('')}
+
+        <!-- X-axis date labels (first & last) -->
+        <text x="${coords[0].x.toFixed(1)}" y="${height - 6}" text-anchor="${coords.length === 1 ? 'middle' : 'start'}" font-size="9" fill="#94a3b8">${formatShortDate(coords[0].date)}</text>
+        ${coords.length >= 2 ? `
+          <text x="${coords[coords.length - 1].x.toFixed(1)}" y="${height - 6}" text-anchor="end" font-size="9" fill="#94a3b8">${formatShortDate(coords[coords.length - 1].date)}</text>
+        ` : ''}
+      </svg>
+    </div>
+  `;
+}
+
+window.saveMeasurementEntry = function() {
+  const dateInput = document.getElementById('meas-date');
+  const dateStr = dateInput && isIsoDateKey(dateInput.value) ? dateInput.value : getTodayDateStr();
+
+  const values = {};
+  let hasAny = false;
+  MEASUREMENT_METRICS.forEach(m => {
+    const el = document.getElementById(`meas-${m.key}`);
+    const raw = el ? el.value.trim() : '';
+    if (raw !== '' && !isNaN(Number(raw))) {
+      values[m.key] = Number(raw);
+      hasAny = true;
+    } else {
+      values[m.key] = '';
+    }
+  });
+
+  if (!hasAny) {
+    alert('⚠️ Saisissez au moins une mesure avant d\'enregistrer.');
+    return;
+  }
+
+  if (!Array.isArray(state.measurements)) {
+    state.measurements = [];
+  }
+
+  const existingIdx = state.measurements.findIndex(e => e.date === dateStr);
+  if (existingIdx >= 0) {
+    // Merge: keep previous values on that date for empty inputs
+    const existing = state.measurements[existingIdx];
+    const merged = { date: dateStr };
+    MEASUREMENT_METRICS.forEach(m => {
+      merged[m.key] = values[m.key] !== '' ? values[m.key] : (existing[m.key] ?? '');
+    });
+    state.measurements[existingIdx] = merged;
+  } else {
+    state.measurements.push({ date: dateStr, ...values });
+  }
+
+  state.measurements.sort((a, b) => a.date.localeCompare(b.date));
+  playAudioBeep(860, 0.12);
+  saveState();
+  renderStatsTab();
+  alert('✅ Mesures enregistrées et courbes mises à jour !');
+};
+
+window.deleteMeasurementEntry = function(dateStr) {
+  if (!confirm(`Supprimer les mesures du ${dateStr} ?`)) return;
+  state.measurements = (state.measurements || []).filter(e => e.date !== dateStr);
+  saveState();
+  renderStatsTab();
+};
+
 window.saveWaistMeasurements = function() {
-  const d1 = document.getElementById('waist-day1').value;
-  const d15 = document.getElementById('waist-day15').value;
-  const d30 = document.getElementById('waist-day30').value;
+  const d1 = document.getElementById('waist-day1')?.value || '';
+  const d15 = document.getElementById('waist-day15')?.value || '';
+  const d30 = document.getElementById('waist-day30')?.value || '';
 
   state.waist = { day1: d1, day15: d15, day30: d30 };
   saveState();
@@ -1718,7 +2019,7 @@ window.importDataJSON = function(event) {
 window.resetAllData = function() {
   if (confirm('Voulez-vous vraiment réinitialiser toutes vos données ?')) {
     localStorage.removeItem(STORAGE_KEY);
-    state = { version: 2, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' } };
+    state = { version: 3, days: {}, equipmentMode: 'salle', waist: { day1: '', day15: '', day30: '' }, measurements: [] };
     loadState();
     initApp();
   }

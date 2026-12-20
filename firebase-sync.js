@@ -168,6 +168,9 @@ function attachRoomListener() {
           onRemoteDataCallback({
             days: val.days || {},
             waist: val.waist || { day1: '', day15: '', day30: '' },
+            measurements: Array.isArray(val.measurements)
+              ? val.measurements
+              : (val.measurements && typeof val.measurements === 'object' ? Object.values(val.measurements) : []),
             updatedAt: val.updatedAt || null,
             updatedBy: val.updatedBy || null
           });
@@ -334,9 +337,10 @@ export async function pushStateToFirebase(localState) {
   const authorName = getUserName() || currentUser.displayName || currentUser.email || 'Utilisateur Google';
 
   const payload = {
-    version: 2,
+    version: 3,
     days: localState.days || {},
     waist: localState.waist || { day1: '', day15: '', day30: '' },
+    measurements: Array.isArray(localState.measurements) ? localState.measurements : [],
     updatedAt: new Date().toISOString(),
     updatedBy: authorName,
     updatedByUid: currentUser.uid
